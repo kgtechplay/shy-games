@@ -15,3 +15,17 @@ Recommended mode options:
 - text only
 - audio only
 - text plus audio
+
+Suggested local structure:
+
+```text
+quizzo/
+|-- api/
+|-- components/
+|-- pages/
+|-- prompts/
+|-- skills/
+`-- state/
+```
+
+Store `Quizzo`-specific prompt and skill Markdown files here by default. Only extract content to a shared backend library when multiple games reuse the same instructions.

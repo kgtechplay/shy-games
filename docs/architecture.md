@@ -85,6 +85,7 @@ modules/
     |-- components/
     |-- pages/
     |-- prompts/
+    |-- skills/
     `-- state/
 ```
 
@@ -96,6 +97,13 @@ Suggested `Quizzo` frontend responsibilities:
 - capture typed or spoken answers
 - show score, streak, and feedback
 - support replay of spoken questions
+
+Suggested use of frontend Markdown files:
+
+- `prompts/` for UI-facing copy templates, rule text, or local content configs when needed
+- `skills/` for game-specific interaction guidance that the UI may reference
+
+Keep frontend prompt files lightweight. Core LLM prompts should live on the backend.
 
 ## Backend
 
@@ -173,6 +181,16 @@ Suggested responsibilities:
 - moderation and safety checks
 - fallback behavior when model calls fail
 
+Suggested structure:
+
+```text
+llm/
+|-- prompts/
+|   `-- shared/
+`-- skills/
+    `-- shared/
+```
+
 Example use cases:
 
 - generating puzzle variations
@@ -180,6 +198,14 @@ Example use cases:
 - adapting difficulty level
 - explaining rules in simple language
 - generating age-appropriate quiz questions for `Quizzo`
+
+Shared library examples:
+
+- age-band language guidance
+- moderation and safety instructions
+- output schema instructions
+- reusable hint and explanation patterns
+- voice-friendly formatting rules
 
 ### `backend/app/game_engine/modules/quizzo/`
 
@@ -191,6 +217,47 @@ Suggested responsibilities:
 - score player answers
 - produce hints or follow-up explanations when needed
 - support both text and audio presentation layers
+
+Suggested local structure:
+
+```text
+quizzo/
+|-- prompts/
+|-- skills/
+`-- README.md
+```
+
+Examples of files that should stay local to `Quizzo`:
+
+- `prompts/generate_quiz.md`
+- `prompts/evaluate_answer.md`
+- `prompts/explain_answer.md`
+- `skills/quiz_master.md`
+
+## Prompt and skill storage strategy
+
+Use a hybrid model:
+
+1. Store prompts and skill instructions in the game module by default.
+2. Extract them to `backend/app/services/llm/prompts/shared/` or `backend/app/services/llm/skills/shared/` only when multiple games reuse them.
+
+Use game-local storage for:
+
+- question-generation logic
+- scoring instructions
+- game tone and persona
+- per-game JSON response shapes
+- game-specific hint behavior
+
+Use shared storage for:
+
+- age-based reading level instructions
+- safety rules
+- allowed/disallowed content rules
+- common structured-output requirements
+- audio narration style rules shared across games
+
+This keeps each game self-contained while still allowing a clean shared library to emerge naturally.
 
 ## Database
 
@@ -241,9 +308,11 @@ To add a new game later:
 
 1. Add game metadata to the frontend registry.
 2. Add a new frontend module under `frontend/src/features/games/modules/`.
-3. Reuse the shared audio feature if the game needs voice input or playback.
-4. Add backend engine logic only if the game needs server support.
-5. Register backend routes or service handlers if scores, hints, validation, or speech are needed.
-6. Add database tables only when the game has unique persistence needs.
+3. Add local prompts and skills inside that game module first.
+4. Reuse the shared audio feature if the game needs voice input or playback.
+5. Add backend engine logic only if the game needs server support.
+6. Extract prompt fragments or skill rules into the shared LLM library only after real reuse appears.
+7. Register backend routes or service handlers if scores, hints, validation, or speech are needed.
+8. Add database tables only when the game has unique persistence needs.
 
 This keeps simple games lightweight and more advanced games expandable.

@@ -68,6 +68,10 @@ Shy Games/
 |   |   |   |-- auth/
 |   |   |   |-- games/
 |   |   |   `-- llm/
+|   |   |       |-- prompts/
+|   |   |       |   `-- shared/
+|   |   |       `-- skills/
+|   |   |           `-- shared/
 |   |   |   `-- speech/
 |   |   `-- utils/
 |   `-- tests/
@@ -92,6 +96,26 @@ Shy Games/
 - `backend/app/services/speech/` should isolate speech-to-text and text-to-speech providers from game logic.
 - `database/migrations/` supports a future move from admin-created credentials to email and mobile signup.
 
+## Prompts and skills approach
+
+Use a hybrid approach for Markdown-based prompts and skill instructions:
+
+- keep game-specific prompts and skills inside the game module
+- keep only truly reusable prompt fragments and shared skill rules in a common LLM library
+
+Recommended rule:
+
+- local first: if a prompt depends on a game's rules, tone, scoring, topic flow, or output format, store it with that game
+- shared later: if the same instruction is reused by multiple games with minimal changes, move it to the shared library
+
+Examples of shared items:
+
+- age-appropriate language guidance
+- safe content rules
+- structured JSON output contracts
+- voice-friendly answer formatting
+- reusable hint patterns
+
 ## Audio-first example: Quizzo
 
 `Quizzo` is a good first game for the architecture because it combines:
@@ -107,6 +131,8 @@ The game should let the player choose a mode like:
 - text only
 - audio only
 - text plus audio
+
+For `Quizzo`, the main quiz-generation and answer-evaluation prompts should live in the `quizzo` module, while common LLM building blocks should live in the shared backend prompt or skill library.
 
 ## Suggested next build steps
 
