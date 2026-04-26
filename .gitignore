@@ -4,8 +4,9 @@ frontend/dist/
 
 # Backend
 backend/.venv/
-backend/__pycache__/
-backend/.pytest_cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # Environment files
 .env

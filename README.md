@@ -140,3 +140,48 @@ For `Quizzo`, the main quiz-generation and answer-evaluation prompts should live
 2. Create the Python backend app shell with auth, admin, games, audio, and health routes.
 3. Define the first database schema for users, admins, games, play sessions, and optional voice preferences.
 4. Build `Quizzo` end to end as the first sample game to validate text and audio flows.
+
+## Run locally
+
+### Frontend-only testing now
+
+The current app pages can be tested without the backend because the login, hub, and game pages are placeholder UI flows.
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+### Full-stack testing now
+
+The starter app now includes a working backend login endpoint and a protected game hub, so run both backend and frontend for the full flow.
+
+Backend:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Demo player logins:
+
+- `kid01` / `play123`
+- `kid02` / `story123`
+
+Frontend:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+### Practical rule
+
+- use frontend only if you just want to inspect static page layout
+- use backend and frontend together for the working login-to-hub flow
+- keep both running once game APIs, database access, or LLM features are wired in

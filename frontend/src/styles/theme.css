@@ -1,0 +1,24 @@
+:root {
+  --bg-top: #fff4d2;
+  --bg-bottom: #e6f4f1;
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-strong: #ffffff;
+  --surface-soft: rgba(247, 250, 252, 0.9);
+  --text: #17324d;
+  --text-muted: #5c7088;
+  --border: rgba(23, 50, 77, 0.12);
+  --shadow: 0 22px 60px rgba(22, 48, 73, 0.14);
+  --primary: #e66a32;
+  --primary-strong: #c8521f;
+  --accent-meadow: #2f8f83;
+  --accent-berry: #c94872;
+  --accent-sunrise: #ef8a2f;
+  --accent-tide: #3376b8;
+  --accent-gold: #ad7f1b;
+  --radius-xl: 30px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-sm: 999px;
+  --font-display: "Trebuchet MS", "Avenir Next", sans-serif;
+  --font-body: "Segoe UI", "Helvetica Neue", sans-serif;
+}
