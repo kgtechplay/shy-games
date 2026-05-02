@@ -44,20 +44,6 @@ export function HubPage() {
             <BrandLogo compact />
             <img className="hub-branding__banner" src="/assets/Shy_Banner.png" alt="Shy Games banner" />
           </div>
-          <div className="hub-summary">
-            <div className="stat-card">
-              <span className="stat-card__value">{games.length}</span>
-              <span className="stat-card__label">Starter game slots</span>
-            </div>
-            <div className="stat-card">
-              <span className="stat-card__value">Audio</span>
-              <span className="stat-card__label">Supported across selected games</span>
-            </div>
-            <div className="stat-card">
-              <span className="stat-card__value">Flexible</span>
-              <span className="stat-card__label">Each game can evolve independently</span>
-            </div>
-          </div>
           {status === "loading" ? <div className="status-card">Loading games...</div> : null}
           {status === "error" ? <div className="status-card status-card--error">{error}</div> : null}
           {status === "ready" ? (

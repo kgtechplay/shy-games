@@ -7,7 +7,7 @@ export const games = [
     accent: "sunrise",
     description: "Topic-based quiz adventures with text and voice-friendly gameplay.",
     modes: ["Text", "Audio", "Mixed"],
-    status: "Ready for build",
+    status: "Ready to try",
   },
   {
     id: "puzzles",
@@ -17,7 +17,17 @@ export const games = [
     accent: "meadow",
     description: "A flexible home for visual puzzles, patterns, and challenge boards.",
     modes: ["Text", "Visual"],
-    status: "Placeholder",
+    status: "Ready to try",
+  },
+  {
+    id: "places",
+    name: "Places",
+    path: "/games/places",
+    tag: "Geography",
+    accent: "tide",
+    description: "Capitals, flags, and famous landmarks with one question at a time.",
+    modes: ["Text", "Visual"],
+    status: "Ready to try",
   },
   {
     id: "riddles",
@@ -27,7 +37,7 @@ export const games = [
     accent: "berry",
     description: "Short brain teasers, clever clues, and explain-the-answer moments.",
     modes: ["Text", "Audio"],
-    status: "Placeholder",
+    status: "Ready to try",
   },
   {
     id: "maths",
@@ -37,7 +47,7 @@ export const games = [
     accent: "tide",
     description: "Quick-fire arithmetic, patterns, and level-based number challenges.",
     modes: ["Text", "Audio", "Mixed"],
-    status: "Placeholder",
+    status: "Coming Soon",
   },
   {
     id: "read-a-story",
@@ -47,7 +57,7 @@ export const games = [
     accent: "gold",
     description: "Story moments, guided reading, and audio narration with follow-up play.",
     modes: ["Text", "Audio", "Mixed"],
-    status: "Placeholder",
+    status: "Ready to try",
   },
 ];
 

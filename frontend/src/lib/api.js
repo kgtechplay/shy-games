@@ -1,12 +1,14 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
 export async function apiRequest(path, options = {}) {
+  const { headers: customHeaders = {}, ...restOptions } = options;
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...restOptions,
     headers: {
       "Content-Type": "application/json",
-      ...(options.headers ?? {}),
+      ...customHeaders,
     },
-    ...options,
   });
 
   const isJson = response.headers.get("content-type")?.includes("application/json");

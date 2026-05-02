@@ -11,7 +11,7 @@ def get_game_catalog() -> list[GameItem]:
             accent="sunrise",
             description="Topic-based quiz adventures with text and voice-friendly gameplay.",
             modes=["Text", "Audio", "Mixed"],
-            status="Ready for build",
+            status="Ready to try",
         ),
         GameItem(
             id="puzzles",
@@ -21,7 +21,17 @@ def get_game_catalog() -> list[GameItem]:
             accent="meadow",
             description="A flexible home for visual puzzles, patterns, and challenge boards.",
             modes=["Text", "Visual"],
-            status="Placeholder",
+            status="Ready to try",
+        ),
+        GameItem(
+            id="places",
+            name="Places",
+            path="/games/places",
+            tag="Geography",
+            accent="tide",
+            description="Capitals, flags, and famous landmarks with one question at a time.",
+            modes=["Text", "Visual"],
+            status="Ready to try",
         ),
         GameItem(
             id="riddles",
@@ -31,7 +41,7 @@ def get_game_catalog() -> list[GameItem]:
             accent="berry",
             description="Short brain teasers, clever clues, and explain-the-answer moments.",
             modes=["Text", "Audio"],
-            status="Placeholder",
+            status="Ready to try",
         ),
         GameItem(
             id="maths",
@@ -41,7 +51,7 @@ def get_game_catalog() -> list[GameItem]:
             accent="tide",
             description="Quick-fire arithmetic, patterns, and level-based number challenges.",
             modes=["Text", "Audio", "Mixed"],
-            status="Placeholder",
+            status="Coming Soon",
         ),
         GameItem(
             id="read-a-story",
@@ -51,6 +61,6 @@ def get_game_catalog() -> list[GameItem]:
             accent="gold",
             description="Story moments, guided reading, and audio narration with follow-up play.",
             modes=["Text", "Audio", "Mixed"],
-            status="Placeholder",
+            status="Ready to try",
         ),
     ]

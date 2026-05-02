@@ -27,14 +27,16 @@ export function GamePageShell({
             </PrimaryButton>
           }
         >
-          <div className="mode-row mode-row--spaced">
-            {modes.map((mode) => (
-              <span key={mode} className="mode-pill">
-                {mode}
-              </span>
-            ))}
-          </div>
-          <div className="game-page__content">
+          {modes.length ? (
+            <div className="mode-row mode-row--spaced">
+              {modes.map((mode) => (
+                <span key={mode} className="mode-pill">
+                  {mode}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <div className={`game-page__content ${aside ? "" : "game-page__content--single"}`}>
             <div className="game-page__main">{children}</div>
             {aside ? <aside className="game-page__aside">{aside}</aside> : null}
           </div>
