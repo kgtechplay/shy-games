@@ -6,7 +6,7 @@ export function LoginPage() {
     <main className="page page--hero">
       <section className="hero-card">
         <div className="hero-banner">
-          <img className="hero-banner__image" src="/assets/Shy_Banner.png" alt="Shy Games banner" />
+          <img className="hero-banner__image" src="/assets/Shy_Banner_New.png" alt="Shy Games banner" />
         </div>
         <ScreenFrame
           eyebrow="Welcome"

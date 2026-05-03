@@ -42,7 +42,7 @@ export function HubPage() {
         >
           <div className="hub-branding">
             <BrandLogo compact />
-            <img className="hub-branding__banner" src="/assets/Shy_Banner.png" alt="Shy Games banner" />
+            <img className="hub-branding__banner" src="/assets/Shy_Banner_New.png" alt="Shy Games banner" />
           </div>
           {status === "loading" ? <div className="status-card">Loading games...</div> : null}
           {status === "error" ? <div className="status-card status-card--error">{error}</div> : null}
