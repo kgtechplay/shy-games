@@ -11,12 +11,12 @@ security = HTTPBearer(auto_error=False)
 _DEMO_USERS: dict[str, dict[str, str]] = {
     "kid01": {
         "password": "play123",
-        "display_name": "Aarav",
+        "display_name": "Shyla",
         "age_band": "12-16",
     },
     "kid02": {
         "password": "story123",
-        "display_name": "Mira",
+        "display_name": "Nya",
         "age_band": "12-16",
     },
 }
