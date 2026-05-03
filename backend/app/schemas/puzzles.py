@@ -5,7 +5,6 @@ class PuzzlesConfigResponse(BaseModel):
     difficulty_min: int
     difficulty_max: int
     default_difficulty: int
-    puzzle_types: list[str]
 
 
 class PuzzleSessionCreateRequest(BaseModel):

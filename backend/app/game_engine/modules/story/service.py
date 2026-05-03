@@ -282,6 +282,7 @@ def _normalize_story_questions(items: list[LLMStoryQuizQuestion]) -> list[StoryQ
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The story response must include exactly 5 quiz questions.")
 
     normalized: list[StoryQuestion] = []
+    seen_fingerprints: set[str] = set()
     for item in items:
         if len(item.options) != 4:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Each story quiz question must have 4 options.")
@@ -293,14 +294,20 @@ def _normalize_story_questions(items: list[LLMStoryQuizQuestion]) -> list[StoryQ
         for option in item.options:
             _validate_safe_text(option.text)
 
-        normalized.append(
-            StoryQuestion(
-                prompt=item.prompt.strip(),
-                options=[(option.id, option.text.strip()) for option in item.options],
-                correct_option_id=item.correct_option_id,
-                explanation=item.explanation.strip(),
-            )
+        normalized_question = StoryQuestion(
+            prompt=item.prompt.strip(),
+            options=[(option.id, option.text.strip()) for option in item.options],
+            correct_option_id=item.correct_option_id,
+            explanation=item.explanation.strip(),
         )
+        fingerprint = _fingerprint_story_question(normalized_question)
+        if fingerprint in seen_fingerprints:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Story generation repeated a quiz question instead of giving five distinct ones.",
+            )
+        seen_fingerprints.add(fingerprint)
+        normalized.append(normalized_question)
     return normalized
 
 
@@ -358,6 +365,16 @@ def _validate_safe_text(text: str) -> None:
 
 def _normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", value.strip().lower())
+
+
+def _fingerprint_story_question(question: StoryQuestion) -> str:
+    correct_text = dict(question.options).get(question.correct_option_id, "")
+    return " | ".join(
+        [
+            _normalize_text(question.prompt),
+            _normalize_text(correct_text),
+        ]
+    )
 
 
 def _dedupe_preserve_order(items: list[str]) -> list[str]:

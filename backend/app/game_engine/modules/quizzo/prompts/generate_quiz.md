@@ -11,6 +11,8 @@ Requirements:
 - create exactly 5 questions
 - each question must have exactly 4 answer choices
 - include exactly 1 correct answer for each question
+- make the 5 questions meaningfully different from one another in angle, fact, or idea
+- do not repeat the same fact, answer idea, or question pattern in slightly different wording
 - keep the questions clear, curious, and slightly quirky
 - write in the voice of a warm, encouraging teacher who enjoys helping children feel confident
 - default style should feel medium-hard unless the requested difficulty changes it
@@ -20,3 +22,7 @@ Requirements:
 - avoid trick questions that depend on mature or disturbing knowledge
 
 If the topic is unsuitable for children, refuse and suggest 3 safe alternative topics instead.
+
+Questions to avoid repeating from recent quizzes:
+
+{{excluded_questions}}

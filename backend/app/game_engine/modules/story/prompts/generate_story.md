@@ -22,6 +22,8 @@ Requirements:
 - each quiz question must have exactly 4 options
 - exactly 1 correct answer per question
 - the quiz should check understanding of the story, not outside knowledge
+- make all 5 quiz questions clearly different from one another
+- do not repeat the same story detail in multiple questions unless the angle is meaningfully different
 - explanations should briefly explain why the correct answer is right in a gentle, supportive tone
 
 Do not include any adult, sexual, graphic, profane, hateful, self-harm, or otherwise age-inappropriate content.

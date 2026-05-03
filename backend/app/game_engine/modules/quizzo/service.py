@@ -88,6 +88,8 @@ class LLMTopicSuggestionsPayload(BaseModel):
 
 
 _SESSIONS: dict[str, Session] = {}
+_RECENT_TOPIC_FINGERPRINTS: dict[str, list[str]] = {}
+MAX_RECENT_TOPIC_FINGERPRINTS = 30
 
 QUESTION_BANK: dict[str, list[Question]] = {
     "Glow-in-the-Dark Creatures": [
@@ -203,10 +205,11 @@ def create_quizzo_session(payload: QuizzoSessionCreateRequest) -> QuizzoSessionV
 
     topic = payload.topic.strip()
     _validate_topic(topic)
+    excluded_fingerprints = set(_RECENT_TOPIC_FINGERPRINTS.get(_normalize_text(topic), []))
 
     prompt_source = "openai"
     try:
-        questions = _generate_questions_with_openai(topic, difficulty)
+        questions = _generate_questions_with_openai(topic, difficulty, excluded_fingerprints=excluded_fingerprints)
     except HTTPException:
         raise
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError, IndexError) as exc:
@@ -217,6 +220,7 @@ def create_quizzo_session(payload: QuizzoSessionCreateRequest) -> QuizzoSessionV
                 detail=f"Quiz generation is temporarily unavailable for this topic. {exc}",
             ) from exc
         prompt_source = "fallback_local_bank"
+    _remember_topic_questions(topic, questions)
 
     session_id = secrets.token_urlsafe(12)
     session = Session(
@@ -267,12 +271,15 @@ def answer_quizzo_question(session_id: str, option_id: str) -> QuizzoAnswerRespo
     )
 
 
-def build_quizzo_prompt(topic: str, difficulty: str) -> str:
+def build_quizzo_prompt(topic: str, difficulty: str, excluded_fingerprints: set[str]) -> str:
     prompt_template = _read_markdown(PROMPTS_DIR / "generate_quiz.md")
     guardrails = _read_markdown(SKILLS_DIR / "child_safety_guardrails.md")
     structured_output = _read_markdown(PROMPTS_DIR / "structured_output.md")
+    exclusions = _format_exclusions(excluded_fingerprints)
     return (
-        prompt_template.replace("{{topic}}", topic).replace("{{difficulty}}", difficulty)
+        prompt_template.replace("{{topic}}", topic)
+        .replace("{{difficulty}}", difficulty)
+        .replace("{{excluded_questions}}", exclusions)
         + "\n\n"
         + structured_output
         + "\n\n"
@@ -280,13 +287,13 @@ def build_quizzo_prompt(topic: str, difficulty: str) -> str:
     )
 
 
-def _generate_questions_with_openai(topic: str, difficulty: str) -> list[Question]:
+def _generate_questions_with_openai(topic: str, difficulty: str, *, excluded_fingerprints: set[str]) -> list[Question]:
     settings = get_settings()
     if not settings.openai_api_key:
         raise ValueError("OpenAI API key is missing.")
 
     client = get_openai_client()
-    prompt = build_quizzo_prompt(topic, difficulty)
+    prompt = build_quizzo_prompt(topic, difficulty, excluded_fingerprints)
     completion = client.beta.chat.completions.parse(
         model=settings.openai_model,
         messages=[
@@ -308,7 +315,12 @@ def _generate_questions_with_openai(topic: str, difficulty: str) -> list[Questio
             detail = f"{detail} Try one of these instead: {suggestions}."
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
 
-    return _validate_llm_quiz(parsed, requested_topic=topic, requested_difficulty=difficulty)
+    return _validate_llm_quiz(
+        parsed,
+        requested_topic=topic,
+        requested_difficulty=difficulty,
+        excluded_fingerprints=excluded_fingerprints,
+    )
 
 
 def _get_dynamic_suggested_topics() -> list[QuizzoTopic]:
@@ -397,11 +409,13 @@ def _validate_llm_quiz(
     *,
     requested_topic: str,
     requested_difficulty: str,
+    excluded_fingerprints: set[str],
 ) -> list[Question]:
     if len(payload.questions) != 5:
         raise ValueError("The quiz must contain exactly five questions.")
 
     normalized_questions: list[Question] = []
+    seen_fingerprints = set(excluded_fingerprints)
     for question in payload.questions:
         if len(question.options) != 4:
             raise ValueError("Each quiz question must contain exactly four options.")
@@ -417,14 +431,17 @@ def _validate_llm_quiz(
         for option in question.options:
             _validate_topic(option.text)
 
-        normalized_questions.append(
-            Question(
-                prompt=question.prompt.strip(),
-                options=[(option.id, option.text.strip()) for option in question.options],
-                correct_option_id=question.correct_option_id,
-                explanation=question.explanation.strip(),
-            )
+        normalized_question = Question(
+            prompt=question.prompt.strip(),
+            options=[(option.id, option.text.strip()) for option in question.options],
+            correct_option_id=question.correct_option_id,
+            explanation=question.explanation.strip(),
         )
+        fingerprint = _fingerprint_quizzo_question(normalized_question)
+        if fingerprint in seen_fingerprints:
+            raise ValueError("The generated quiz repeated a recent question.")
+        seen_fingerprints.add(fingerprint)
+        normalized_questions.append(normalized_question)
 
     if requested_difficulty not in ALLOWED_DIFFICULTIES:
         raise ValueError("Unsupported requested difficulty level.")
@@ -449,6 +466,34 @@ def _to_question_view(session: Session) -> QuizzoQuestionView:
 
 def _normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", value.strip().lower())
+
+
+def _fingerprint_quizzo_question(question: Question) -> str:
+    correct_text = dict(question.options).get(question.correct_option_id, "")
+    return " | ".join(
+        [
+            _normalize_text(question.prompt),
+            _normalize_text(correct_text),
+        ]
+    )
+
+
+def _remember_topic_questions(topic: str, questions: list[Question]) -> None:
+    topic_key = _normalize_text(topic)
+    history = _RECENT_TOPIC_FINGERPRINTS.setdefault(topic_key, [])
+    for question in questions:
+        fingerprint = _fingerprint_quizzo_question(question)
+        if fingerprint in history:
+            continue
+        history.append(fingerprint)
+    if len(history) > MAX_RECENT_TOPIC_FINGERPRINTS:
+        del history[:-MAX_RECENT_TOPIC_FINGERPRINTS]
+
+
+def _format_exclusions(excluded_fingerprints: set[str]) -> str:
+    if not excluded_fingerprints:
+        return "- none yet"
+    return "\n".join(f"- {item}" for item in sorted(excluded_fingerprints))
 
 
 def _contains_only_mild_action_content(text: str) -> bool:

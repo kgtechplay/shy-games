@@ -21,14 +21,8 @@ from app.services.llm.client import get_openai_client
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
 DEFAULT_DIFFICULTY = 5
-PUZZLE_TYPES = [
-    "Seating Arrangement",
-    "Matchstick Number Shift",
-    "Logical Grid",
-    "Visual Pattern",
-    "Number Pattern",
-    "Time and Sequence",
-]
+BATCH_SIZE = 8
+REFILL_THRESHOLD = 2
 
 
 @dataclass
@@ -47,6 +41,8 @@ class PuzzleSession:
     session_id: str
     difficulty: int
     current_puzzle: PuzzleRecord
+    queued_puzzles: list[PuzzleRecord]
+    seen_fingerprints: set[str]
 
 
 class LLMPuzzleOption(BaseModel):
@@ -63,6 +59,10 @@ class LLMPuzzlePayload(BaseModel):
     solution: str = Field(min_length=1, max_length=1200)
 
 
+class LLMPuzzleBatchPayload(BaseModel):
+    puzzles: list[LLMPuzzlePayload] = Field(default_factory=list)
+
+
 _SESSIONS: dict[str, PuzzleSession] = {}
 
 
@@ -71,14 +71,20 @@ def get_puzzles_config() -> PuzzlesConfigResponse:
         difficulty_min=1,
         difficulty_max=10,
         default_difficulty=DEFAULT_DIFFICULTY,
-        puzzle_types=PUZZLE_TYPES,
     )
 
 
 def create_puzzle_session(payload: PuzzleSessionCreateRequest) -> PuzzleView:
-    puzzle = _generate_puzzle(payload.difficulty)
+    puzzles = _generate_puzzle_batch(payload.difficulty, excluded_fingerprints=set())
+    current_puzzle, queued_puzzles = _split_batch(puzzles)
     session_id = secrets.token_urlsafe(12)
-    session = PuzzleSession(session_id=session_id, difficulty=payload.difficulty, current_puzzle=puzzle)
+    session = PuzzleSession(
+        session_id=session_id,
+        difficulty=payload.difficulty,
+        current_puzzle=current_puzzle,
+        queued_puzzles=queued_puzzles,
+        seen_fingerprints={_fingerprint_puzzle(current_puzzle)},
+    )
     _SESSIONS[session_id] = session
     return _to_puzzle_view(session)
 
@@ -97,9 +103,22 @@ def answer_puzzle(session_id: str, option_id: str) -> PuzzleAnswerResponse:
 
 def next_puzzle(session_id: str, difficulty: int | None) -> PuzzleView:
     session = _get_session(session_id)
+    current_difficulty = session.difficulty
     next_difficulty = difficulty if difficulty is not None else session.difficulty
     session.difficulty = next_difficulty
-    session.current_puzzle = _generate_puzzle(next_difficulty)
+    if difficulty is not None and difficulty != current_difficulty:
+        excluded_fingerprints = session.seen_fingerprints | _queued_fingerprints(session.queued_puzzles)
+        puzzles = _generate_puzzle_batch(next_difficulty, excluded_fingerprints=excluded_fingerprints)
+        session.current_puzzle, session.queued_puzzles = _split_batch(puzzles)
+    else:
+        if len(session.queued_puzzles) <= REFILL_THRESHOLD:
+            excluded_fingerprints = session.seen_fingerprints | _queued_fingerprints(session.queued_puzzles)
+            refill = _generate_puzzle_batch(session.difficulty, excluded_fingerprints=excluded_fingerprints)
+            session.queued_puzzles.extend(refill)
+        if not session.queued_puzzles:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="No more puzzles are available right now.")
+        session.current_puzzle = session.queued_puzzles.pop(0)
+    session.seen_fingerprints.add(_fingerprint_puzzle(session.current_puzzle))
     return _to_puzzle_view(session)
 
 
@@ -110,22 +129,22 @@ def _get_session(session_id: str) -> PuzzleSession:
     return session
 
 
-def _generate_puzzle(difficulty: int) -> PuzzleRecord:
+def _generate_puzzle_batch(difficulty: int, excluded_fingerprints: set[str]) -> list[PuzzleRecord]:
     settings = get_settings()
     if not settings.openai_api_key:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="OpenAI API key is missing.")
 
     client = get_openai_client()
-    prompt = _build_generation_prompt(difficulty)
+    prompt = _build_generation_prompt(difficulty, excluded_fingerprints)
 
     try:
         completion = client.beta.chat.completions.parse(
             model=settings.openai_model,
             messages=[
                 {"role": "system", "content": prompt},
-                {"role": "user", "content": "Generate one puzzle now."},
+                {"role": "user", "content": f"Generate {BATCH_SIZE} different puzzles now."},
             ],
-            response_format=LLMPuzzlePayload,
+            response_format=LLMPuzzleBatchPayload,
             temperature=0.95,
         )
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError, IndexError) as exc:
@@ -142,21 +161,24 @@ def _generate_puzzle(difficulty: int) -> PuzzleRecord:
             detail="Puzzle generation did not return a structured response.",
         )
 
-    return PuzzleRecord(
-        puzzle_type=parsed.puzzle_type.strip(),
-        prompt=parsed.prompt.strip(),
-        options=[(option.id.strip(), option.text.strip()) for option in parsed.options],
-        diagram_text=parsed.diagram_text.strip() if parsed.diagram_text else None,
-        correct_option_id=parsed.correct_option_id.strip(),
-        solution=parsed.solution.strip(),
-        generation_source="openai",
-    )
+    normalized = _normalize_puzzle_batch(parsed.puzzles, excluded_fingerprints)
+    if not normalized:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Puzzle generation returned no usable new puzzles.",
+        )
+    return normalized
 
 
-def _build_generation_prompt(difficulty: int) -> str:
+def _build_generation_prompt(difficulty: int, excluded_fingerprints: set[str]) -> str:
     template = _read_markdown(PROMPTS_DIR / "generate_puzzle.md")
     structure = _read_markdown(PROMPTS_DIR / "structured_output.md")
-    return template.replace("{{difficulty}}", str(difficulty)) + "\n\n" + structure
+    exclusions = _format_exclusions(excluded_fingerprints)
+    return (
+        template.replace("{{difficulty}}", str(difficulty)).replace("{{excluded_puzzles}}", exclusions)
+        + "\n\n"
+        + structure
+    )
 
 
 def _to_puzzle_view(session: PuzzleSession) -> PuzzleView:
@@ -174,3 +196,59 @@ def _to_puzzle_view(session: PuzzleSession) -> PuzzleView:
 
 def _read_markdown(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
+
+
+def _normalize_puzzle_batch(items: list[LLMPuzzlePayload], excluded_fingerprints: set[str]) -> list[PuzzleRecord]:
+    normalized: list[PuzzleRecord] = []
+    seen_fingerprints = set(excluded_fingerprints)
+    for item in items:
+        if len(item.options) != 4:
+            continue
+        option_ids = [option.id.strip().lower() for option in item.options]
+        if sorted(option_ids) != ["a", "b", "c", "d"]:
+            continue
+        correct_option_id = item.correct_option_id.strip().lower()
+        if correct_option_id not in option_ids:
+            continue
+        record = PuzzleRecord(
+            puzzle_type=item.puzzle_type.strip(),
+            prompt=item.prompt.strip(),
+            options=[(option.id.strip().lower(), option.text.strip()) for option in item.options],
+            diagram_text=item.diagram_text.strip() if item.diagram_text else None,
+            correct_option_id=correct_option_id,
+            solution=item.solution.strip(),
+            generation_source="openai",
+        )
+        fingerprint = _fingerprint_puzzle(record)
+        if fingerprint in seen_fingerprints:
+            continue
+        seen_fingerprints.add(fingerprint)
+        normalized.append(record)
+    return normalized
+
+
+def _split_batch(puzzles: list[PuzzleRecord]) -> tuple[PuzzleRecord, list[PuzzleRecord]]:
+    if not puzzles:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="No puzzles were generated.")
+    return puzzles[0], puzzles[1:]
+
+
+def _fingerprint_puzzle(puzzle: PuzzleRecord) -> str:
+    correct_text = dict(puzzle.options).get(puzzle.correct_option_id, "")
+    return " | ".join(
+        [
+            puzzle.puzzle_type.strip().lower(),
+            puzzle.prompt.strip().lower(),
+            correct_text.strip().lower(),
+        ]
+    )
+
+
+def _queued_fingerprints(puzzles: list[PuzzleRecord]) -> set[str]:
+    return {_fingerprint_puzzle(puzzle) for puzzle in puzzles}
+
+
+def _format_exclusions(excluded_fingerprints: set[str]) -> str:
+    if not excluded_fingerprints:
+        return "- none yet"
+    return "\n".join(f"- {item}" for item in sorted(excluded_fingerprints))
