@@ -4,6 +4,16 @@ from app.schemas.game import GameItem
 def get_game_catalog() -> list[GameItem]:
     return [
         GameItem(
+            id="fun-at-school",
+            name="Fun@School",
+            path="/games/fun-at-school",
+            tag="School Quiz",
+            accent="tide",
+            description="Admin-built subject rounds with multiple choice and typed answers, plus end-of-round review.",
+            modes=["Text"],
+            status="Ready to try",
+        ),
+        GameItem(
             id="quizzo",
             name="Quizzo",
             path="/games/quizzo",

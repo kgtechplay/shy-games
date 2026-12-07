@@ -1,7 +1,9 @@
 import { createBrowserRouter } from "react-router-dom";
-import { ProtectedRoute, PublicOnlyRoute } from "./RouteGuards";
+import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from "./RouteGuards";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { HubPage } from "../features/hub/pages/HubPage";
+import { AdminPage } from "../features/admin/pages/AdminPage";
+import { FunAtSchoolPage } from "../features/games/modules/fun-at-school/pages/FunAtSchoolPage";
 import { QuizzoPage } from "../features/games/modules/quizzo/pages/QuizzoPage";
 import { PuzzlesPage } from "../features/games/modules/puzzles/pages/PuzzlesPage";
 import { PlacesPage } from "../features/games/modules/places/pages/PlacesPage";
@@ -23,6 +25,22 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <HubPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/admin",
+    element: (
+      <AdminRoute>
+        <AdminPage />
+      </AdminRoute>
+    ),
+  },
+  {
+    path: "/games/fun-at-school",
+    element: (
+      <ProtectedRoute>
+        <FunAtSchoolPage />
       </ProtectedRoute>
     ),
   },

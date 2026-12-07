@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -10,6 +12,7 @@ class SessionUser(BaseModel):
     login_id: str
     display_name: str
     age_band: str
+    role: Literal["player", "admin"] = "player"
 
 
 class LoginResponse(BaseModel):

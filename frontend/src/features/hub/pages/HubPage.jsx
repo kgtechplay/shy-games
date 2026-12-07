@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ScreenFrame } from "../../../components/layout/ScreenFrame";
 import { BrandLogo } from "../../../components/common/BrandLogo";
 import { PrimaryButton } from "../../../components/common/PrimaryButton";
@@ -7,6 +8,7 @@ import { GameCard } from "../../games/components/GameCard";
 import { fetchGames } from "../../../services/games";
 
 export function HubPage() {
+  const navigate = useNavigate();
   const { session, logout } = useAuth();
   const [games, setGames] = useState([]);
   const [status, setStatus] = useState("loading");
@@ -35,9 +37,16 @@ export function HubPage() {
           title="Choose Your Next Adventure"
           subtitle={`Welcome ${session.user.display_name}. This generic hub is driven by a game catalog, so we can keep adding experiences without rebuilding the whole app.`}
           actions={
-            <PrimaryButton type="button" variant="ghost" onClick={logout}>
-              Log Out
-            </PrimaryButton>
+            <>
+              {session.user?.role === "admin" ? (
+                <PrimaryButton type="button" variant="ghost" onClick={() => navigate("/admin")}>
+                  Admin Console
+                </PrimaryButton>
+              ) : null}
+              <PrimaryButton type="button" variant="ghost" onClick={logout}>
+                Log Out
+              </PrimaryButton>
+            </>
           }
         >
           <div className="hub-branding">

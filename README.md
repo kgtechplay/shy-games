@@ -172,6 +172,12 @@ Demo player logins:
 - `kid01` / `play123`
 - `kid02` / `story123`
 
+Demo admin login (opens `/admin`):
+
+- `admin` / `change-me-now` (from `ADMIN_BOOTSTRAP_*` in `.env`)
+
+Admin can create players, reset passwords, set the **admin response email**, and generate **Fun@School** question packs by topic through the LLM. Players then play Fun@School from the hub; end-of-round results are emailed to that admin response address when Gmail is enabled.
+
 Frontend:
 
 ```powershell

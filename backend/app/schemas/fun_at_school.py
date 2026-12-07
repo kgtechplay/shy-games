@@ -1,0 +1,99 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+QuestionType = Literal["multiple_choice", "text"]
+
+
+class FunAtSchoolOption(BaseModel):
+    id: str
+    text: str
+
+
+class FunAtSchoolQuestionPublic(BaseModel):
+    id: str
+    subject: str
+    question_type: QuestionType
+    prompt: str
+    options: list[FunAtSchoolOption] = Field(default_factory=list)
+
+
+class FunAtSchoolQuestionReview(BaseModel):
+    id: str
+    subject: str
+    question_type: QuestionType
+    prompt: str
+    options: list[FunAtSchoolOption] = Field(default_factory=list)
+    player_answer: str
+    correct_answer: str
+    is_correct: bool
+    explanation: str
+
+
+class FunAtSchoolPackSummary(BaseModel):
+    pack_id: str
+    topic: str
+    subject: str
+    difficulty: str
+    question_count: int
+    multiple_choice_count: int
+    text_count: int
+    published: bool
+    created_by: str
+    prompt_source: str
+
+
+class FunAtSchoolPackDetail(FunAtSchoolPackSummary):
+    admin_prompt: str
+    questions_preview: list[FunAtSchoolQuestionPublic]
+
+
+class FunAtSchoolConfigResponse(BaseModel):
+    packs: list[FunAtSchoolPackSummary]
+    difficulty_levels: list[str]
+    admin_response_email_configured: bool
+
+
+class FunAtSchoolSessionCreateRequest(BaseModel):
+    pack_id: str = Field(min_length=1)
+
+
+class FunAtSchoolSessionView(BaseModel):
+    session_id: str
+    pack_id: str
+    topic: str
+    subject: str
+    difficulty: str
+    score: int
+    total_questions: int
+    answered_count: int
+    completed: bool
+    current_question: FunAtSchoolQuestionPublic | None = None
+
+
+class FunAtSchoolAnswerRequest(BaseModel):
+    answer: str = Field(min_length=1, max_length=400)
+
+
+class FunAtSchoolAnswerResponse(BaseModel):
+    accepted: bool = True
+    score: int
+    answered_count: int
+    total_questions: int
+    completed: bool
+    current_question: FunAtSchoolQuestionPublic | None = None
+
+
+class FunAtSchoolRoundResult(BaseModel):
+    session_id: str
+    topic: str
+    subject: str
+    difficulty: str
+    player_login_id: str
+    player_display_name: str
+    score: int
+    total_questions: int
+    reviews: list[FunAtSchoolQuestionReview]
+    email_status: str
+    admin_response_email: str | None = None

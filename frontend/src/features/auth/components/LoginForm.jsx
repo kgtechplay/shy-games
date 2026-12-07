@@ -23,7 +23,7 @@ export function LoginForm() {
         accessToken: session.access_token,
         user: session.user,
       });
-      navigate("/hub");
+      navigate(session.user?.role === "admin" ? "/admin" : "/hub");
     } catch (requestError) {
       setError(requestError.message);
     } finally {

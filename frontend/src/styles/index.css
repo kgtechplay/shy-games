@@ -713,12 +713,142 @@ textarea {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.admin-span {
+  grid-column: 1 / -1;
+}
+
+.admin-form,
+.admin-form--grid {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.admin-form--grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-form--grid .admin-span,
+.admin-form--grid .primary-button {
+  grid-column: 1 / -1;
+}
+
+.admin-note {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.admin-table {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.admin-table__row,
+.admin-inline {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-table__row {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.admin-inline {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.admin-inline .field__input {
+  max-width: 220px;
+}
+
+.field__textarea {
+  resize: vertical;
+  min-height: 110px;
+}
+
+.admin-pack-preview,
+.admin-pack-list {
+  margin-top: 18px;
+}
+
+.fun-school-prompt {
+  margin: 0 0 18px;
+  font-size: 1.08rem;
+  line-height: 1.7;
+}
+
+.fun-school-options {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.review-list {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.review-card {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.review-card h4 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+}
+
+.review-card--correct {
+  border-color: rgba(47, 143, 131, 0.35);
+  background: rgba(47, 143, 131, 0.08);
+}
+
+.review-card--incorrect {
+  border-color: rgba(201, 72, 114, 0.28);
+  background: rgba(201, 72, 114, 0.08);
+}
+
+.screen-frame__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 @media (max-width: 920px) {
   .hero-grid,
   .game-page__content,
   .placeholder-panel__grid,
-  .hub-branding {
+  .hub-branding,
+  .admin-grid,
+  .admin-form--grid {
     grid-template-columns: 1fr;
+  }
+
+  .admin-table__row,
+  .admin-inline {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-inline .field__input {
+    max-width: none;
   }
 
   .screen-frame__header {
