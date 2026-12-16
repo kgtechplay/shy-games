@@ -189,6 +189,8 @@ Hosted/Supabase logins (`STORAGE_BACKEND=supabase`):
 - Email must be enabled and configured (`ENABLE_EMAIL_FEATURES`, Gmail settings) for approval and reset emails. Without it, approval still works (the admin sees the email was not sent) but password resets are refused so no one is locked out.
 - Set `FRONTEND_BASE_URL` on the hosted server so the sign-in link in emails points at your site.
 
+Fun@School packs are created from a **Name** plus optional **pasted source text** and/or an **attached file** (TXT, MD, CSV, PDF, DOCX); both are sent to the LLM so the questions are based on that material. Packs are **Active** by default and can be **Archived** from the admin console; only Active packs are available to players. Run `database/migrations/003_fun_at_school_sources.sql` on Supabase for this.
+
 Admin can create players, reset passwords, set the **admin response email**, and generate **Fun@School** question packs by topic through the LLM. Players then play Fun@School from the hub; end-of-round results are emailed to that admin response address when Gmail is enabled.
 
 ### Storage: local vs Supabase

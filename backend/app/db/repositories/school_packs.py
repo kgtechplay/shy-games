@@ -42,6 +42,8 @@ def _pack_from_row(row: SchoolPack) -> StoredPack:
         published=row.published,
         prompt_source=row.prompt_source,
         questions=questions,
+        source_text=row.source_text or "",
+        source_label=row.source_label or "",
     )
 
 
@@ -62,6 +64,8 @@ def save_pack(pack: StoredPack) -> StoredPack:
                 created_by=pack.created_by,
                 published=pack.published,
                 prompt_source=pack.prompt_source,
+                source_text=pack.source_text,
+                source_label=pack.source_label,
             )
         )
 
@@ -95,10 +99,23 @@ def save_pack(pack: StoredPack) -> StoredPack:
         return _pack_from_row(loaded)
 
 
-def list_packs(*, include_unpublished: bool = False) -> list[StoredPack]:
+def set_pack_active(pack_id: str, active: bool) -> StoredPack | None:
+    """Mark a pack Active (published=True) or Archived (published=False)."""
+    with session_scope() as session:
+        row = session.scalar(
+            select(SchoolPack).where(SchoolPack.pack_id == pack_id).options(selectinload(SchoolPack.questions))
+        )
+        if row is None:
+            return None
+        row.published = active
+        session.flush()
+        return _pack_from_row(row)
+
+
+def list_packs(*, include_archived: bool = False) -> list[StoredPack]:
     with session_scope() as session:
         statement = select(SchoolPack).options(selectinload(SchoolPack.questions)).order_by(SchoolPack.topic)
-        if not include_unpublished:
+        if not include_archived:
             statement = statement.where(SchoolPack.published.is_(True))
         rows = session.scalars(statement).all()
         return [_pack_from_row(row) for row in rows]

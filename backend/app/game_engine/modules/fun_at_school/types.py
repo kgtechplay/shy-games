@@ -27,9 +27,11 @@ class StoredPack:
     difficulty: str
     admin_prompt: str
     created_by: str
-    published: bool
+    published: bool  # True = Active (visible to players), False = Archived
     prompt_source: str
     questions: list[StoredQuestion]
+    source_text: str = ""  # pasted text and/or extracted file text that was sent to the LLM
+    source_label: str = ""  # e.g. "Pasted text + chapter4.pdf"
 
 
 @dataclass

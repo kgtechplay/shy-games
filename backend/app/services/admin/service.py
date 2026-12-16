@@ -5,6 +5,7 @@ from app.schemas.admin import (
     AdminApprovalResponse,
     AdminDashboardResponse,
     AdminGeneratePackRequest,
+    AdminPackStatusRequest,
     AdminSettingsUpdateRequest,
     AdminSettingsView,
     AdminUserCreateRequest,
@@ -12,7 +13,8 @@ from app.schemas.admin import (
     AdminUserView,
 )
 from app.schemas.auth import MessageResponse, SessionUser
-from app.schemas.fun_at_school import FunAtSchoolPackDetail
+from app.schemas.fun_at_school import FunAtSchoolPackDetail, FunAtSchoolPackSummary
+from app.services import documents
 from app.services.auth import onboarding
 from app.services.auth import service as auth_service
 from app.services.email.client import is_gmail_configured
@@ -32,7 +34,7 @@ def get_settings_view() -> AdminSettingsView:
 
 def get_dashboard(admin: SessionUser) -> AdminDashboardResponse:
     users = [AdminUserView(**item) for item in auth_service.list_users()]
-    packs = fun_school_service.list_packs(include_unpublished=True)
+    packs = fun_school_service.list_packs(include_archived=True)
     return AdminDashboardResponse(
         admin=admin,
         settings=get_settings_view(),
@@ -79,7 +81,16 @@ def update_settings(payload: AdminSettingsUpdateRequest) -> AdminSettingsView:
 def generate_fun_at_school_pack(
     admin: SessionUser,
     payload: AdminGeneratePackRequest,
+    *,
+    file_name: str | None = None,
+    file_bytes: bytes | None = None,
 ) -> FunAtSchoolPackDetail:
+    file_text = documents.extract_text_from_upload(file_name or "", file_bytes) if file_bytes is not None else None
+    source_material, source_label = documents.build_source_material(
+        pasted_text=payload.source_text,
+        file_name=file_name,
+        file_text=file_text,
+    )
     return fun_school_service.generate_pack_from_admin(
         created_by=admin.login_id,
         topic=payload.topic,
@@ -89,5 +100,10 @@ def generate_fun_at_school_pack(
         multiple_choice_count=payload.multiple_choice_count,
         text_count=payload.text_count,
         admin_prompt=payload.admin_prompt,
-        publish=payload.publish,
+        source_material=source_material,
+        source_label=source_label,
     )
+
+
+def set_pack_status(pack_id: str, payload: AdminPackStatusRequest) -> FunAtSchoolPackSummary:
+    return fun_school_service.set_pack_status(pack_id, payload.status)

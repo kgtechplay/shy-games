@@ -97,7 +97,7 @@ export function FunAtSchoolPage() {
         <div className="info-card">
           <h3>How it works</h3>
           <ul className="feature-list">
-            <li>Admin creates the pack with a topic and LLM prompt.</li>
+            <li>Admin creates each pack from a name, optional source text or file, and an LLM prompt.</li>
             <li>Questions can be multiple choice or typed answers.</li>
             <li>Answers stay hidden until the round ends.</li>
             <li>Results are emailed to the admin response email.</li>
@@ -132,7 +132,7 @@ export function FunAtSchoolPage() {
               </PrimaryButton>
             </>
           ) : (
-            <p>No published Fun@School packs yet. An admin needs to generate one first.</p>
+            <p>No active Fun@School packs yet. An admin needs to create one first.</p>
           )}
           <p className="admin-note">
             Admin response email configured: {config?.admin_response_email_configured ? "yes" : "no"}

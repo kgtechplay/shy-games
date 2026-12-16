@@ -50,10 +50,25 @@ export function declineAdminUser(accessToken, loginId) {
   });
 }
 
-export function generateFunAtSchoolPack(accessToken, payload) {
+// `payload` holds the text fields; `sourceFile` is an optional File to send along with them.
+export function generateFunAtSchoolPack(accessToken, payload, sourceFile) {
+  const form = new FormData();
+  Object.entries(payload).forEach(([key, value]) => form.append(key, String(value ?? "")));
+  if (sourceFile) {
+    form.append("source_file", sourceFile);
+  }
+
   return apiRequest("/api/admin/fun-at-school/generate", {
     method: "POST",
     headers: authHeaders(accessToken),
-    body: JSON.stringify(payload),
+    body: form,
+  });
+}
+
+export function setFunAtSchoolPackStatus(accessToken, packId, status) {
+  return apiRequest(`/api/admin/fun-at-school/packs/${encodeURIComponent(packId)}/status`, {
+    method: "PUT",
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({ status }),
   });
 }

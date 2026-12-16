@@ -947,3 +947,17 @@ textarea {
   text-align: center;
   vertical-align: middle;
 }
+
+/* Pack status badges */
+.admin-badge--active {
+  background: #2e8c5c;
+}
+
+.admin-badge--archived {
+  background: #7b8794;
+}
+
+.admin-table__row .admin-badge {
+  margin-left: 10px;
+  font-size: 0.72rem;
+}

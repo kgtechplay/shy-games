@@ -65,6 +65,8 @@ class SchoolPack(Base):
     created_by: Mapped[str] = mapped_column(Text, nullable=False)
     published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     prompt_source: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source_label: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

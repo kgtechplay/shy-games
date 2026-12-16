@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr, Field
 
 from app.schemas.auth import SessionUser
-from app.schemas.fun_at_school import FunAtSchoolPackSummary
+from app.schemas.fun_at_school import FunAtSchoolPackSummary, PackStatus
 
 
 class AdminUserCreateRequest(BaseModel):
@@ -63,4 +63,11 @@ class AdminGeneratePackRequest(BaseModel):
         max_length=2000,
         description="Extra instructions the admin wants the LLM to follow when generating questions.",
     )
-    publish: bool = True
+    source_text: str = Field(
+        default="",
+        description="Optional passage the questions must be based on (for example text from a history book).",
+    )
+
+
+class AdminPackStatusRequest(BaseModel):
+    status: PackStatus

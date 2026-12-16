@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from app.schemas.admin import (
     AdminApprovalResponse,
     AdminDashboardResponse,
     AdminGeneratePackRequest,
+    AdminPackStatusRequest,
     AdminSettingsUpdateRequest,
     AdminSettingsView,
     AdminUserCreateRequest,
@@ -11,7 +14,8 @@ from app.schemas.admin import (
     AdminUserView,
 )
 from app.schemas.auth import MessageResponse, SessionUser
-from app.schemas.fun_at_school import FunAtSchoolPackDetail
+from app.schemas.fun_at_school import FunAtSchoolPackDetail, FunAtSchoolPackSummary
+from app.services import documents
 from app.services.admin import service as admin_service
 from app.services.auth.service import require_admin
 
@@ -76,7 +80,53 @@ def decline_user(
 
 @router.post("/fun-at-school/generate", response_model=FunAtSchoolPackDetail)
 def generate_fun_at_school_pack(
-    payload: AdminGeneratePackRequest,
+    topic: Annotated[str, Form(min_length=2, max_length=120)],
+    subject: Annotated[str, Form(min_length=1, max_length=80)] = "General Knowledge",
+    difficulty: Annotated[str, Form(min_length=1, max_length=20)] = "medium",
+    question_count: Annotated[int, Form(ge=3, le=12)] = 6,
+    multiple_choice_count: Annotated[int, Form(ge=0, le=12)] = 4,
+    text_count: Annotated[int, Form(ge=0, le=12)] = 2,
+    admin_prompt: Annotated[str, Form(max_length=2000)] = "",
+    source_text: Annotated[str, Form()] = "",
+    source_file: UploadFile | None = File(default=None),
     current_user: SessionUser = Depends(require_admin),
 ) -> FunAtSchoolPackDetail:
-    return admin_service.generate_fun_at_school_pack(current_user, payload)
+    """Create a pack. Multipart form so an optional source file can be attached.
+
+    `source_text` (pasted passage) and `source_file` (txt, md, csv, pdf, docx) are both sent
+    to the LLM when provided.
+    """
+    payload = AdminGeneratePackRequest(
+        topic=topic,
+        subject=subject,
+        difficulty=difficulty,
+        question_count=question_count,
+        multiple_choice_count=multiple_choice_count,
+        text_count=text_count,
+        admin_prompt=admin_prompt,
+        source_text=source_text,
+    )
+
+    file_name: str | None = None
+    file_bytes: bytes | None = None
+    if source_file is not None and source_file.filename:
+        file_name = source_file.filename
+        # Read one byte past the limit so oversized uploads are detected without loading them all.
+        file_bytes = source_file.file.read(documents.MAX_UPLOAD_BYTES + 1)
+
+    return admin_service.generate_fun_at_school_pack(
+        current_user,
+        payload,
+        file_name=file_name,
+        file_bytes=file_bytes,
+    )
+
+
+@router.put("/fun-at-school/packs/{pack_id}/status", response_model=FunAtSchoolPackSummary)
+def set_fun_at_school_pack_status(
+    pack_id: str,
+    payload: AdminPackStatusRequest,
+    current_user: SessionUser = Depends(require_admin),
+) -> FunAtSchoolPackSummary:
+    """Archive a pack (hidden from players) or set it back to Active."""
+    return admin_service.set_pack_status(pack_id, payload)

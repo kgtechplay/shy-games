@@ -21,10 +21,13 @@ function describeError(detail) {
 export async function apiRequest(path, options = {}) {
   const { headers: customHeaders = {}, ...restOptions } = options;
 
+  // For FormData (file uploads) the browser must set the multipart Content-Type and boundary itself.
+  const isFormData = restOptions.body instanceof FormData;
+
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...restOptions,
     headers: {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...customHeaders,
     },
   });

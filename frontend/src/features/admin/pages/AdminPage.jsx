@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ScreenFrame } from "../../../components/layout/ScreenFrame";
 import { BrandLogo } from "../../../components/common/BrandLogo";
@@ -10,6 +10,7 @@ import {
   declineAdminUser,
   fetchAdminDashboard,
   generateFunAtSchoolPack,
+  setFunAtSchoolPackStatus,
   updateAdminSettings,
   updateAdminUserPassword,
 } from "../../../services/admin";
@@ -30,8 +31,10 @@ const EMPTY_PACK = {
   multiple_choice_count: 4,
   text_count: 2,
   admin_prompt: "",
-  publish: true,
+  source_text: "",
 };
+
+const SOURCE_FILE_TYPES = ".txt,.md,.markdown,.csv,.pdf,.docx";
 
 export function AdminPage() {
   const navigate = useNavigate();
@@ -45,6 +48,8 @@ export function AdminPage() {
   const [passwordDrafts, setPasswordDrafts] = useState({});
   const [packForm, setPackForm] = useState(EMPTY_PACK);
   const [generatedPack, setGeneratedPack] = useState(null);
+  const [sourceFile, setSourceFile] = useState(null);
+  const sourceFileInput = useRef(null);
   const [isBusy, setIsBusy] = useState(false);
 
   async function loadDashboard() {
@@ -169,9 +174,33 @@ export function AdminPage() {
         multiple_choice_count: Number(packForm.multiple_choice_count),
         text_count: Number(packForm.text_count),
       };
-      const pack = await generateFunAtSchoolPack(session.accessToken, payload);
+      const pack = await generateFunAtSchoolPack(session.accessToken, payload, sourceFile);
       setGeneratedPack(pack);
-      setMessage(`Fun@School pack ready for topic "${pack.topic}".`);
+      setMessage(`Fun@School pack "${pack.topic}" is ready and Active.`);
+      setPackForm((current) => ({ ...current, source_text: "" }));
+      setSourceFile(null);
+      if (sourceFileInput.current) {
+        sourceFileInput.current.value = "";
+      }
+      await loadDashboard();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleSetPackStatus(pack, nextStatus) {
+    setIsBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      await setFunAtSchoolPackStatus(session.accessToken, pack.pack_id, nextStatus);
+      setMessage(
+        nextStatus === "archived"
+          ? `"${pack.topic}" is Archived and no longer shown to players.`
+          : `"${pack.topic}" is Active and available to players.`,
+      );
       await loadDashboard();
     } catch (requestError) {
       setError(requestError.message);
@@ -381,15 +410,19 @@ export function AdminPage() {
 
               <section className="info-card admin-span">
                 <h3>Generate Fun@School Pack</h3>
-                <p>Provide a topic and optional LLM instructions. Generated packs appear in the player hub game.</p>
+                <p>
+                  Give the pack a name. Optionally paste a passage and/or attach a file, and the questions will be
+                  based on that material. New packs are Active and show up for players straight away.
+                </p>
                 <form className="admin-form admin-form--grid" onSubmit={handleGeneratePack}>
                   <label className="field">
-                    <span className="field__label">Topic</span>
+                    <span className="field__label">Name</span>
                     <input
                       className="field__input"
                       value={packForm.topic}
                       onChange={(event) => setPackForm((current) => ({ ...current, topic: event.target.value }))}
-                      placeholder="e.g. Photosynthesis basics"
+                      placeholder="e.g. The Roman Empire - Chapter 4"
+                      maxLength={120}
                       required
                     />
                   </label>
@@ -451,6 +484,31 @@ export function AdminPage() {
                     />
                   </label>
                   <label className="field admin-span">
+                    <span className="field__label">Source text (optional)</span>
+                    <textarea
+                      className="field__input field__textarea"
+                      rows="8"
+                      value={packForm.source_text}
+                      onChange={(event) => setPackForm((current) => ({ ...current, source_text: event.target.value }))}
+                      placeholder="Paste a passage here, for example from a history text. Questions will be based on it."
+                    />
+                    <span className="admin-note">{packForm.source_text.length.toLocaleString()} / 40,000 characters</span>
+                  </label>
+                  <label className="field admin-span">
+                    <span className="field__label">Attach a file (optional)</span>
+                    <input
+                      ref={sourceFileInput}
+                      className="field__input"
+                      type="file"
+                      accept={SOURCE_FILE_TYPES}
+                      onChange={(event) => setSourceFile(event.target.files?.[0] ?? null)}
+                    />
+                    <span className="admin-note">
+                      TXT, MD, CSV, PDF or DOCX, up to 5 MB and about 15 pages of text. Scanned PDFs and images
+                      are not supported. If you also paste text, both are sent to the LLM.
+                    </span>
+                  </label>
+                  <label className="field admin-span">
                     <span className="field__label">Admin prompt for the LLM</span>
                     <textarea
                       className="field__input field__textarea"
@@ -485,15 +543,36 @@ export function AdminPage() {
 
                 {dashboard.packs.length ? (
                   <div className="admin-pack-list">
-                    <h4>Published / stored packs</h4>
-                    <ul className="feature-list">
+                    <h4>Fun@School packs</h4>
+                    <p className="admin-note">Only Active packs are shown to players. Archive a pack to hide it.</p>
+                    <div className="admin-table">
                       {dashboard.packs.map((pack) => (
-                        <li key={pack.pack_id}>
-                          {pack.topic} ({pack.subject}) · {pack.question_count} Q · {pack.difficulty} ·{" "}
-                          {pack.published ? "published" : "draft"}
-                        </li>
+                        <div className="admin-table__row" key={pack.pack_id}>
+                          <div>
+                            <strong>{pack.topic}</strong>
+                            <span
+                              className={`admin-badge admin-badge--${pack.status === "active" ? "active" : "archived"}`}
+                            >
+                              {pack.status === "active" ? "Active" : "Archived"}
+                            </span>
+                            <div className="admin-note">
+                              {pack.subject} · {pack.question_count} Q · {pack.difficulty}
+                              {pack.source_label ? ` · based on ${pack.source_label}` : ""}
+                            </div>
+                          </div>
+                          <div className="admin-inline">
+                            <PrimaryButton
+                              type="button"
+                              variant="ghost"
+                              disabled={isBusy}
+                              onClick={() => handleSetPackStatus(pack, pack.status === "active" ? "archived" : "active")}
+                            >
+                              {pack.status === "active" ? "Archive" : "Make Active"}
+                            </PrimaryButton>
+                          </div>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 ) : null}
               </section>

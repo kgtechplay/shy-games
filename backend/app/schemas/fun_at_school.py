@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 
 QuestionType = Literal["multiple_choice", "text"]
+PackStatus = Literal["active", "archived"]
 
 
 class FunAtSchoolOption(BaseModel):
@@ -39,9 +40,10 @@ class FunAtSchoolPackSummary(BaseModel):
     question_count: int
     multiple_choice_count: int
     text_count: int
-    published: bool
+    status: PackStatus = "active"
     created_by: str
     prompt_source: str
+    source_label: str = ""
 
 
 class FunAtSchoolPackDetail(FunAtSchoolPackSummary):

@@ -281,6 +281,7 @@ def _generate_with_openai(
     multiple_choice_count: int,
     text_count: int,
     admin_prompt: str,
+    source_material: str = "",
 ) -> list[StoredQuestion]:
     settings = get_settings()
     if not settings.openai_api_key:
@@ -296,17 +297,20 @@ def _generate_with_openai(
         text_count=text_count,
         admin_prompt=admin_prompt,
     )
+    user_message = (
+        f"Generate {question_count} Fun@School questions now "
+        f"({multiple_choice_count} multiple choice, {text_count} text)."
+    )
+    if source_material:
+        user_message += (
+            "\n\nBase every question on the following source material.\n"
+            f"<source_material>\n{source_material}\n</source_material>"
+        )
     completion = client.beta.chat.completions.parse(
         model=settings.openai_model,
         messages=[
             {"role": "system", "content": prompt},
-            {
-                "role": "user",
-                "content": (
-                    f"Generate {question_count} Fun@School questions now "
-                    f"({multiple_choice_count} multiple choice, {text_count} text)."
-                ),
-            },
+            {"role": "user", "content": user_message},
         ],
         response_format=LLMPackPayload,
         temperature=0.7,
@@ -341,9 +345,10 @@ def _to_pack_summary(pack: StoredPack) -> FunAtSchoolPackSummary:
         question_count=len(pack.questions),
         multiple_choice_count=sum(1 for item in pack.questions if item.question_type == "multiple_choice"),
         text_count=sum(1 for item in pack.questions if item.question_type == "text"),
-        published=pack.published,
+        status="active" if pack.published else "archived",
         created_by=pack.created_by,
         prompt_source=pack.prompt_source,
+        source_label=pack.source_label,
     )
 
 
@@ -356,19 +361,21 @@ def _to_pack_detail(pack: StoredPack) -> FunAtSchoolPackDetail:
     )
 
 
-def list_packs(*, include_unpublished: bool = False) -> list[FunAtSchoolPackSummary]:
+def list_packs(*, include_archived: bool = False) -> list[FunAtSchoolPackSummary]:
+    """Active packs only by default; admins pass include_archived=True."""
     if _uses_supabase():
-        packs = school_pack_repo.list_packs(include_unpublished=include_unpublished)
+        packs = school_pack_repo.list_packs(include_archived=include_archived)
     else:
         packs = list(_PACKS.values())
-        if not include_unpublished:
+        if not include_archived:
             packs = [pack for pack in packs if pack.published]
     return [_to_pack_summary(pack) for pack in sorted(packs, key=lambda item: item.topic.lower())]
 
 
 def get_fun_at_school_config() -> FunAtSchoolConfigResponse:
     return FunAtSchoolConfigResponse(
-        packs=list_packs(include_unpublished=False),
+        # Players only see Active packs, and never the admin's source file name.
+        packs=[pack.model_copy(update={"source_label": ""}) for pack in list_packs()],
         difficulty_levels=ALLOWED_DIFFICULTIES,
         admin_response_email_configured=bool(auth_service.get_admin_response_email()),
     )
@@ -384,7 +391,8 @@ def generate_pack_from_admin(
     multiple_choice_count: int,
     text_count: int,
     admin_prompt: str,
-    publish: bool,
+    source_material: str = "",
+    source_label: str = "",
 ) -> FunAtSchoolPackDetail:
     cleaned_difficulty = difficulty.lower().strip()
     if cleaned_difficulty not in ALLOWED_DIFFICULTIES:
@@ -407,10 +415,21 @@ def generate_pack_from_admin(
             multiple_choice_count=multiple_choice_count,
             text_count=text_count,
             admin_prompt=admin_prompt,
+            source_material=source_material,
         )
     except HTTPException:
         raise
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError) as exc:
+        if source_material:
+            # The generic fallback bank knows nothing about the admin's material, so never use it here.
+            reason = str(exc) if isinstance(exc, ValueError) else exc.__class__.__name__
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=(
+                    "The AI could not create questions from that material right now ("
+                    f"{reason}). Nothing was saved - please try again, or shorten or adjust the material."
+                ),
+            ) from exc
         questions = _fallback_pack(topic.strip(), subject.strip(), cleaned_difficulty)[:question_count]
         prompt_source = f"fallback_local_bank:{exc.__class__.__name__}"
 
@@ -422,12 +441,28 @@ def generate_pack_from_admin(
         difficulty=cleaned_difficulty,
         admin_prompt=admin_prompt.strip(),
         created_by=created_by,
-        published=publish,
+        published=True,  # new packs start Active; archive them from the admin console
         prompt_source=prompt_source,
         questions=questions,
+        source_text=source_material,
+        source_label=source_label,
     )
     pack = _save_pack(pack)
     return _to_pack_detail(pack)
+
+
+def set_pack_status(pack_id: str, new_status: str) -> FunAtSchoolPackSummary:
+    """Archive a pack (hidden from players) or make it Active again."""
+    active = new_status == "active"
+    if _uses_supabase():
+        updated = school_pack_repo.set_pack_active(pack_id, active)
+    else:
+        updated = _PACKS.get(pack_id)
+        if updated is not None:
+            updated.published = active
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fun@School pack not found.")
+    return _to_pack_summary(updated)
 
 
 def create_session(pack_id: str, player: SessionUser) -> FunAtSchoolSessionView:
@@ -548,7 +583,7 @@ def _email_round_result(result: FunAtSchoolRoundResult) -> str:
     lines = [
         f"Fun@School round complete",
         f"Player: {result.player_display_name} ({result.player_login_id})",
-        f"Topic: {result.topic}",
+        f"Name: {result.topic}",
         f"Subject: {result.subject}",
         f"Difficulty: {result.difficulty}",
         f"Score: {result.score}/{result.total_questions}",

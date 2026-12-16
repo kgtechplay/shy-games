@@ -57,7 +57,7 @@ New games can be added without redesigning the whole app. Each game owns its UI 
   - `supabase` (deployed servers): Postgres on Supabase for users, sessions, settings, and Fun@School packs
   - `auto`: `local` when `APP_ENV` is development/test, otherwise `supabase`
 - Game content for LLM games: generated at request time using Markdown prompts in each game module.
-- Apply `database/migrations/001_initial_schema.sql` and `002_signup_and_approval.sql` in Supabase (session/direct port) before enabling `STORAGE_BACKEND=supabase`.
+- Apply `database/migrations/001_initial_schema.sql`, `002_signup_and_approval.sql` and `003_fun_at_school_sources.sql` in Supabase (session/direct port) before enabling `STORAGE_BACKEND=supabase`.
 
 ---
 
