@@ -73,6 +73,8 @@ All routes require a logged-in bearer token.
 | `credentials` | Admin-created login ID / temporary password |
 | `game_summary` | Share a play summary with a parent/guardian |
 | `admin_alert` | Operational or moderation alerts |
+| `account_approved` | Sent when an admin approves a sign-up (context: `display_name`, `login_id`, `login_url`) |
+| `password_reset` | Emailed temporary password (context: `display_name`, `login_id`, `temporary_password`, `login_url`) |
 
 Add or refine templates in `templates.py` as message content is finalized. Other backend modules can also call `send_message(...)` from `service.py` without going through HTTP.
 

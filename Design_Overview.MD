@@ -12,7 +12,7 @@ Shy Games is a responsive web app that hosts multiple educational games and puzz
 
 Players:
 
-1. Log in with an admin-created login ID and password.
+1. Sign up (username, email, password) and wait for admin approval - or use an admin-created account - then log in.
 2. Land on a **Game Hub** that shows available games as cards.
 3. Open a game, play it, then close it to return to the hub.
 4. Play with text today; the architecture also supports audio and mixed text/audio later.
@@ -52,9 +52,12 @@ New games can be added without redesigning the whole app. Each game owns its UI 
 
 - Frontend: React SPA with client-side routing.
 - Backend: FastAPI app under `/api`.
-- Auth: demo in-memory users and bearer tokens (not yet a full database login system).
+- Storage switch via `STORAGE_BACKEND`:
+  - `local` (default for local testing): in-memory users, sessions, and Fun@School packs
+  - `supabase` (deployed servers): Postgres on Supabase for users, sessions, settings, and Fun@School packs
+  - `auto`: `local` when `APP_ENV` is development/test, otherwise `supabase`
 - Game content for LLM games: generated at request time using Markdown prompts in each game module.
-- Database folders (`database/`, SQLAlchemy, Alembic) are prepared for future persistence; the live demo path does not require Postgres to play.
+- Apply `database/migrations/001_initial_schema.sql` and `002_signup_and_approval.sql` in Supabase (session/direct port) before enabling `STORAGE_BACKEND=supabase`.
 
 ---
 
@@ -73,12 +76,30 @@ Open a game card (e.g. Quizzo)
 Play → Close → back to Hub
 ```
 
-### Demo logins (local / current auth service)
+### Demo logins (environment-specific)
 
-| Login ID | Password | Display name |
-|----------|----------|--------------|
-| `kid01`  | `play123`  | Shyla |
-| `kid02`  | `story123` | Nya  |
+Local testing (`STORAGE_BACKEND=local`) uses a separate account namespace from hosted Supabase accounts, so test users cannot collide with production data.
+
+| Environment | Login ID | Password | Display name |
+|-------------|----------|----------|--------------|
+| Local | `local01` | `local-play-123` | Local Shyla |
+| Local | `local02` | `local-story-123` | Local Nya |
+| Local admin | `localadmin` | `local-admin-123` | Local Admin |
+| Hosted admin | `admin` | from `ADMIN_BOOTSTRAP_PASSWORD` | Shy Admin |
+
+Creating a local-reserved login ID on Supabase (or a hosted-reserved ID locally) is blocked by the API.
+
+### Sign-up, approval, and password flows
+
+```text
+Sign up (/signup)  -> POST /api/auth/signup  -> user status = draft (cannot log in; login says awaiting approval)
+Admin console      -> POST /api/admin/users/{id}/approve -> status = active + 'account_approved' email
+                      POST /api/admin/users/{id}/decline -> draft removed (username/email free again)
+Change password    -> POST /api/auth/change-password (needs current password)
+Forgot password    -> POST /api/auth/forgot-password -> random password emailed, on-screen notice
+```
+
+Users have an `email` (unique, case-insensitive) and a `status` (`draft` or `active`). Users created by an admin are active immediately; the email is optional for them but required for forgot-password. The forgot-password reply is deliberately the same whether or not the account exists, and it only changes the password after the email was handed to Gmail successfully. Code lives in `backend/app/services/auth/` (`service.py` = storage, `onboarding.py` = flows that send email).
 
 After login, the frontend stores the access token and sends it on protected API calls. Route guards keep `/hub` and `/games/*` behind a logged-in session, and keep the login page for guests only.
 
@@ -173,7 +194,7 @@ HTTP route  →  schema validation  →  auth dependency  →  game/service logi
 | Area | Prefix | Purpose |
 |------|--------|---------|
 | Health | `/api` health route | Liveness checks |
-| Auth | `/api/auth` | Login / session |
+| Auth | `/api/auth` | Login, sign-up, change password, forgot password |
 | Catalog | `/api/games` | List games for the Hub |
 | Quizzo | `/api/games/quizzo` | Config, create session, answer |
 | Puzzles | `/api/games/puzzles` | Puzzle generate / evaluate flows |

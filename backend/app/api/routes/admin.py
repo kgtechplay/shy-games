@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.schemas.admin import (
+    AdminApprovalResponse,
     AdminDashboardResponse,
     AdminGeneratePackRequest,
     AdminSettingsUpdateRequest,
@@ -9,7 +10,7 @@ from app.schemas.admin import (
     AdminUserPasswordUpdateRequest,
     AdminUserView,
 )
-from app.schemas.auth import SessionUser
+from app.schemas.auth import MessageResponse, SessionUser
 from app.schemas.fun_at_school import FunAtSchoolPackDetail
 from app.services.admin import service as admin_service
 from app.services.auth.service import require_admin
@@ -55,6 +56,22 @@ def update_user_password(
     current_user: SessionUser = Depends(require_admin),
 ) -> AdminUserView:
     return admin_service.update_password(login_id, payload)
+
+
+@router.post("/users/{login_id}/approve", response_model=AdminApprovalResponse)
+def approve_user(
+    login_id: str,
+    current_user: SessionUser = Depends(require_admin),
+) -> AdminApprovalResponse:
+    return admin_service.approve_user(login_id)
+
+
+@router.post("/users/{login_id}/decline", response_model=MessageResponse)
+def decline_user(
+    login_id: str,
+    current_user: SessionUser = Depends(require_admin),
+) -> MessageResponse:
+    return admin_service.decline_user(login_id)
 
 
 @router.post("/fun-at-school/generate", response_model=FunAtSchoolPackDetail)

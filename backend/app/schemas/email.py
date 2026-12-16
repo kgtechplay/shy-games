@@ -11,6 +11,8 @@ class EmailContentKind(str, Enum):
     CREDENTIALS = "credentials"
     GAME_SUMMARY = "game_summary"
     ADMIN_ALERT = "admin_alert"
+    ACCOUNT_APPROVED = "account_approved"
+    PASSWORD_RESET = "password_reset"
 
 
 class EmailSendRequest(BaseModel):

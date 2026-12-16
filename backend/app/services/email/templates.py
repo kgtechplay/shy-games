@@ -63,6 +63,41 @@ _TEMPLATES: dict[EmailContentKind, EmailTemplate] = {
         subject="[Shy Games] {{alert_title}}",
         text_body="{{alert_body}}\n",
     ),
+    EmailContentKind.ACCOUNT_APPROVED: EmailTemplate(
+        subject="Your Shy Games account is ready",
+        text_body=(
+            "Hi {{display_name}},\n\n"
+            "Good news - your Shy Games account has been approved and set up successfully.\n\n"
+            "Username: {{login_id}}\n"
+            "Sign in here: {{login_url}}\n\n"
+            "Use the password you chose when you signed up. You can change it any time "
+            "from the Change Password option after you sign in.\n\n"
+            "Have fun playing!\n"
+            "— The Shy Games team\n"
+        ),
+        html_body=(
+            "<p>Hi {{display_name}},</p>"
+            "<p>Good news - your <strong>Shy Games</strong> account has been approved and set up successfully.</p>"
+            "<p>Username: <strong>{{login_id}}</strong><br>"
+            "Sign in here: <a href=\"{{login_url}}\">{{login_url}}</a></p>"
+            "<p>Use the password you chose when you signed up. You can change it any time "
+            "from the Change Password option after you sign in.</p>"
+            "<p>Have fun playing!<br>— The Shy Games team</p>"
+        ),
+    ),
+    EmailContentKind.PASSWORD_RESET: EmailTemplate(
+        subject="Your Shy Games password was reset",
+        text_body=(
+            "Hi {{display_name}},\n\n"
+            "We received a request to reset the password for your Shy Games account "
+            "({{login_id}}).\n\n"
+            "Your new temporary password is: {{temporary_password}}\n\n"
+            "Sign in here: {{login_url}}\n"
+            "After signing in, use Change Password to choose a password of your own.\n\n"
+            "If you did not ask for this, please tell the Shy Games admin.\n\n"
+            "— The Shy Games team\n"
+        ),
+    ),
 }
 
 

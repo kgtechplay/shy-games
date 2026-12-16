@@ -9,3 +9,32 @@ export function login({ loginId, password }) {
     }),
   });
 }
+
+export function signup({ loginId, email, password }) {
+  return apiRequest("/api/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({
+      login_id: loginId,
+      email,
+      password,
+    }),
+  });
+}
+
+export function requestPasswordReset(identifier) {
+  return apiRequest("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ identifier }),
+  });
+}
+
+export function changePassword(accessToken, { currentPassword, newPassword }) {
+  return apiRequest("/api/auth/change-password", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}

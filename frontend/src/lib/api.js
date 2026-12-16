@@ -1,5 +1,23 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
+function describeError(detail) {
+  if (typeof detail === "string" && detail) {
+    return detail;
+  }
+
+  // FastAPI validation errors arrive as a list of { loc, msg } objects.
+  if (Array.isArray(detail) && detail.length) {
+    return detail
+      .map((item) => {
+        const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "";
+        return field ? `${field}: ${item.msg}` : item.msg;
+      })
+      .join(" ");
+  }
+
+  return "Something went wrong while talking to the server.";
+}
+
 export async function apiRequest(path, options = {}) {
   const { headers: customHeaders = {}, ...restOptions } = options;
 
@@ -15,8 +33,7 @@ export async function apiRequest(path, options = {}) {
   const payload = isJson ? await response.json() : null;
 
   if (!response.ok) {
-    const message = payload?.detail ?? "Something went wrong while talking to the server.";
-    throw new Error(message);
+    throw new Error(describeError(payload?.detail));
   }
 
   return payload;

@@ -1,6 +1,9 @@
 import { createBrowserRouter } from "react-router-dom";
 import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from "./RouteGuards";
 import { LoginPage } from "../features/auth/pages/LoginPage";
+import { SignupPage } from "../features/auth/pages/SignupPage";
+import { ForgotPasswordPage } from "../features/auth/pages/ForgotPasswordPage";
+import { ChangePasswordPage } from "../features/auth/pages/ChangePasswordPage";
 import { HubPage } from "../features/hub/pages/HubPage";
 import { AdminPage } from "../features/admin/pages/AdminPage";
 import { FunAtSchoolPage } from "../features/games/modules/fun-at-school/pages/FunAtSchoolPage";
@@ -18,6 +21,30 @@ export const router = createBrowserRouter([
       <PublicOnlyRoute>
         <LoginPage />
       </PublicOnlyRoute>
+    ),
+  },
+  {
+    path: "/signup",
+    element: (
+      <PublicOnlyRoute>
+        <SignupPage />
+      </PublicOnlyRoute>
+    ),
+  },
+  {
+    path: "/forgot-password",
+    element: (
+      <PublicOnlyRoute>
+        <ForgotPasswordPage />
+      </PublicOnlyRoute>
+    ),
+  },
+  {
+    path: "/change-password",
+    element: (
+      <ProtectedRoute>
+        <ChangePasswordPage />
+      </ProtectedRoute>
     ),
   },
   {

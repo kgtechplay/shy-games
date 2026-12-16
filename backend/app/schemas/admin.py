@@ -9,6 +9,7 @@ class AdminUserCreateRequest(BaseModel):
     password: str = Field(min_length=4, max_length=80)
     display_name: str = Field(min_length=1, max_length=80)
     age_band: str = Field(default="12-16", min_length=1, max_length=20)
+    email: EmailStr | None = None
 
 
 class AdminUserPasswordUpdateRequest(BaseModel):
@@ -21,12 +22,22 @@ class AdminUserView(BaseModel):
     age_band: str
     role: str
     active: bool = True
+    email: str | None = None
+    status: str = "active"
+
+
+class AdminApprovalResponse(BaseModel):
+    user: AdminUserView
+    email_status: str
+    message: str
 
 
 class AdminSettingsView(BaseModel):
     admin_response_email: str | None = None
     email_features_enabled: bool
     email_configured: bool
+    storage_backend: str
+    storage_mode: str
 
 
 class AdminSettingsUpdateRequest(BaseModel):

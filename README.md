@@ -12,8 +12,9 @@ High-level starter structure for a responsive web app that hosts multiple games 
 
 ## Core product flow
 
-1. Admin creates login IDs and passwords for users.
-2. User logs in from the web app.
+1. New users sign up (unique username, unique email, password). The account starts as a **Draft**.
+   Admins can also create accounts directly.
+2. An admin approves the draft; the user gets a confirmation email, then logs in from the web app.
 3. User lands on the main hub page with game icons.
 4. User opens a game, plays it, and can close it to return to the hub.
 5. Games can support text, audio, or mixed-mode play for prompts and answers.
@@ -167,16 +168,38 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Demo player logins:
+Local-only test logins (`STORAGE_BACKEND=local`):
 
-- `kid01` / `play123`
-- `kid02` / `story123`
+- `local01` / `local-play-123`
+- `local02` / `local-story-123`
+- Admin: `localadmin` / `local-admin-123` (opens `/admin`)
 
-Demo admin login (opens `/admin`):
+Hosted/Supabase logins (`STORAGE_BACKEND=supabase`):
 
-- `admin` / `change-me-now` (from `ADMIN_BOOTSTRAP_*` in `.env`)
+- Admin: `admin` / value from `ADMIN_BOOTSTRAP_PASSWORD`
+- Optional hosted demo players only if `HOSTED_SEED_DEMO_PLAYERS=true` (`host01`, `host02`)
+- Do **not** reuse `local*` login IDs on the hosted database
+
+### Sign-up, approval, and passwords
+
+- **Sign up** (`/signup`): username (unique), email (unique, case-insensitive), password. Creates a **draft** account that cannot log in yet.
+- **Approve** (admin console, *Pending Approvals*): activates the account and emails the user (`account_approved` template). **Decline** removes the request so the username/email can be reused.
+- **Change password** (`/change-password`, logged-in users): requires the current password.
+- **Forgot password** (`/forgot-password`): a random temporary password is emailed to the account's email and the screen shows a notice. The user can then use Change Password. Requests are limited to one per minute per account, and the reply never reveals whether an account exists.
+- Email must be enabled and configured (`ENABLE_EMAIL_FEATURES`, Gmail settings) for approval and reset emails. Without it, approval still works (the admin sees the email was not sent) but password resets are refused so no one is locked out.
+- Set `FRONTEND_BASE_URL` on the hosted server so the sign-in link in emails points at your site.
 
 Admin can create players, reset passwords, set the **admin response email**, and generate **Fun@School** question packs by topic through the LLM. Players then play Fun@School from the hub; end-of-round results are emailed to that admin response address when Gmail is enabled.
+
+### Storage: local vs Supabase
+
+Set this in `backend/.env`:
+
+- `STORAGE_BACKEND=local` — use in-memory storage while testing locally (default for `APP_ENV=development`)
+- `STORAGE_BACKEND=supabase` — use the Supabase Postgres credentials on a deployed server
+- `STORAGE_BACKEND=auto` — picks local for development/test, Supabase otherwise
+
+Local and hosted bootstrap accounts are intentionally different so test data cannot collide with production users. Keep Supabase `SUPABASE_DB_*` values in `.env` so production can switch without code changes. Run `database/migrations/001_initial_schema.sql` and then `database/migrations/002_signup_and_approval.sql` in the Supabase SQL editor before enabling Supabase mode.
 
 Frontend:
 

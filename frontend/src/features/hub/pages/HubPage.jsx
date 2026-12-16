@@ -43,6 +43,9 @@ export function HubPage() {
                   Admin Console
                 </PrimaryButton>
               ) : null}
+              <PrimaryButton type="button" variant="ghost" onClick={() => navigate("/change-password")}>
+                Change Password
+              </PrimaryButton>
               <PrimaryButton type="button" variant="ghost" onClick={logout}>
                 Log Out
               </PrimaryButton>

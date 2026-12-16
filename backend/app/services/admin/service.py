@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from app.core.config import get_settings
 from app.schemas.admin import (
+    AdminApprovalResponse,
     AdminDashboardResponse,
     AdminGeneratePackRequest,
     AdminSettingsUpdateRequest,
@@ -10,8 +11,9 @@ from app.schemas.admin import (
     AdminUserPasswordUpdateRequest,
     AdminUserView,
 )
-from app.schemas.auth import SessionUser
+from app.schemas.auth import MessageResponse, SessionUser
 from app.schemas.fun_at_school import FunAtSchoolPackDetail
+from app.services.auth import onboarding
 from app.services.auth import service as auth_service
 from app.services.email.client import is_gmail_configured
 from app.game_engine.modules.fun_at_school import service as fun_school_service
@@ -23,6 +25,8 @@ def get_settings_view() -> AdminSettingsView:
         admin_response_email=auth_service.get_admin_response_email(),
         email_features_enabled=settings.enable_email_features,
         email_configured=is_gmail_configured(settings),
+        storage_backend=settings.storage_backend,
+        storage_mode=settings.resolved_storage_backend,
     )
 
 
@@ -43,8 +47,23 @@ def create_user(payload: AdminUserCreateRequest) -> AdminUserView:
         password=payload.password,
         display_name=payload.display_name,
         age_band=payload.age_band,
+        email=str(payload.email) if payload.email else None,
     )
     return AdminUserView(**created)
+
+
+def approve_user(login_id: str) -> AdminApprovalResponse:
+    user, email_status = onboarding.approve_signup(login_id)
+    if email_status == "sent":
+        message = f"{user['login_id']} was approved and a confirmation email was sent."
+    else:
+        message = f"{user['login_id']} was approved, but the confirmation email was not sent ({email_status})."
+    return AdminApprovalResponse(user=AdminUserView(**user), email_status=email_status, message=message)
+
+
+def decline_user(login_id: str) -> MessageResponse:
+    user = auth_service.decline_user(login_id)
+    return MessageResponse(message=f"The sign-up request from {user['login_id']} was declined and removed.")
 
 
 def update_password(login_id: str, payload: AdminUserPasswordUpdateRequest) -> AdminUserView:

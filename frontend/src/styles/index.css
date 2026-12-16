@@ -900,3 +900,50 @@ textarea {
     flex-basis: 100%;
   }
 }
+
+/* Sign-up, password reset, and approvals */
+.login-form__success {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(46, 140, 92, 0.28);
+  background: rgba(46, 140, 92, 0.12);
+  color: #1d6b43;
+  line-height: 1.5;
+}
+
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-muted);
+}
+
+.auth-link {
+  color: var(--accent-tide);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-link:hover,
+.auth-link:focus-visible {
+  text-decoration: underline;
+}
+
+.change-password-form {
+  max-width: 480px;
+}
+
+.admin-badge {
+  display: inline-block;
+  min-width: 24px;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.8rem;
+  text-align: center;
+  vertical-align: middle;
+}

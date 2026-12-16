@@ -5,7 +5,9 @@ import { BrandLogo } from "../../../components/common/BrandLogo";
 import { PrimaryButton } from "../../../components/common/PrimaryButton";
 import { useAuth } from "../../../app/AuthContext";
 import {
+  approveAdminUser,
   createAdminUser,
+  declineAdminUser,
   fetchAdminDashboard,
   generateFunAtSchoolPack,
   updateAdminSettings,
@@ -16,6 +18,7 @@ const EMPTY_USER = {
   login_id: "",
   password: "",
   display_name: "",
+  email: "",
   age_band: "12-16",
 };
 
@@ -86,9 +89,43 @@ export function AdminPage() {
     setMessage("");
     setError("");
     try {
-      await createAdminUser(session.accessToken, newUser);
+      await createAdminUser(session.accessToken, { ...newUser, email: newUser.email.trim() || null });
       setNewUser(EMPTY_USER);
       setMessage("Player account created.");
+      await loadDashboard();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleApprove(loginId) {
+    setIsBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const result = await approveAdminUser(session.accessToken, loginId);
+      setMessage(result.message);
+      await loadDashboard();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleDecline(loginId) {
+    if (!window.confirm(`Decline and remove the sign-up request from ${loginId}?`)) {
+      return;
+    }
+
+    setIsBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const result = await declineAdminUser(session.accessToken, loginId);
+      setMessage(result.message);
       await loadDashboard();
     } catch (requestError) {
       setError(requestError.message);
@@ -143,6 +180,9 @@ export function AdminPage() {
     }
   }
 
+  const pendingUsers = dashboard?.users.filter((user) => user.status === "draft") ?? [];
+  const activeUsers = dashboard?.users.filter((user) => user.status !== "draft") ?? [];
+
   return (
     <main className="page">
       <section className="hub-shell">
@@ -156,6 +196,9 @@ export function AdminPage() {
               <PrimaryButton type="button" variant="ghost" onClick={() => navigate("/hub")}>
                 Player Hub
               </PrimaryButton>
+              <PrimaryButton type="button" variant="ghost" onClick={() => navigate("/change-password")}>
+                Change Password
+              </PrimaryButton>
               <PrimaryButton type="button" variant="ghost" onClick={logout}>
                 Log Out
               </PrimaryButton>
@@ -168,6 +211,46 @@ export function AdminPage() {
 
           {status === "ready" && dashboard ? (
             <div className="admin-grid">
+              <section className="info-card admin-span">
+                <h3>
+                  Pending Approvals
+                  {pendingUsers.length ? <span className="admin-badge">{pendingUsers.length}</span> : null}
+                </h3>
+                {pendingUsers.length ? (
+                  <>
+                    <p>
+                      Approving activates the account and emails the user to confirm. Declining removes the
+                      request so the username and email can be used again.
+                    </p>
+                    <div className="admin-table">
+                      {pendingUsers.map((user) => (
+                        <div className="admin-table__row" key={user.login_id}>
+                          <div>
+                            <strong>{user.login_id}</strong>
+                            <div className="admin-note">{user.email || "No email on file"} · waiting for approval</div>
+                          </div>
+                          <div className="admin-inline">
+                            <PrimaryButton type="button" disabled={isBusy} onClick={() => handleApprove(user.login_id)}>
+                              Approve
+                            </PrimaryButton>
+                            <PrimaryButton
+                              type="button"
+                              variant="ghost"
+                              disabled={isBusy}
+                              onClick={() => handleDecline(user.login_id)}
+                            >
+                              Decline
+                            </PrimaryButton>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="admin-note">No sign-up requests are waiting right now.</p>
+                )}
+              </section>
+
               <section className="info-card">
                 <h3>Admin Response Email</h3>
                 <p>Round results from Fun@School are emailed here using the Gmail integration.</p>
@@ -185,7 +268,11 @@ export function AdminPage() {
                   </label>
                   <p className="admin-note">
                     Email enabled: {dashboard.settings.email_features_enabled ? "yes" : "no"} · Gmail configured:{" "}
-                    {dashboard.settings.email_configured ? "yes" : "no"}
+                    {dashboard.settings.email_configured ? "yes" : "no"} · Storage:{" "}
+                    {dashboard.settings.storage_mode || "local"}
+                    {dashboard.settings.storage_backend
+                      ? ` (config ${dashboard.settings.storage_backend})`
+                      : ""}
                   </p>
                   <PrimaryButton type="submit" disabled={isBusy}>
                     Save Email
@@ -227,6 +314,16 @@ export function AdminPage() {
                     />
                   </label>
                   <label className="field">
+                    <span className="field__label">Email (optional)</span>
+                    <input
+                      className="field__input"
+                      type="email"
+                      value={newUser.email}
+                      onChange={(event) => setNewUser((current) => ({ ...current, email: event.target.value }))}
+                      placeholder="Needed for password reset emails"
+                    />
+                  </label>
+                  <label className="field">
                     <span className="field__label">Age band</span>
                     <input
                       className="field__input"
@@ -243,12 +340,12 @@ export function AdminPage() {
               <section className="info-card admin-span">
                 <h3>Players & Passwords</h3>
                 <div className="admin-table">
-                  {dashboard.users.map((user) => (
+                  {activeUsers.map((user) => (
                     <div className="admin-table__row" key={user.login_id}>
                       <div>
                         <strong>{user.display_name}</strong>
                         <div className="admin-note">
-                          {user.login_id} · {user.role} · {user.age_band}
+                          {user.login_id} · {user.role} · {user.age_band} · {user.email || "no email"}
                         </div>
                       </div>
                       {user.role === "player" ? (

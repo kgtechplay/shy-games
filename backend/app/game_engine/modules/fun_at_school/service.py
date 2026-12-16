@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import secrets
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -11,6 +10,14 @@ from openai import APIConnectionError, APIError, APITimeoutError
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.config import get_settings
+from app.db.repositories import school_packs as school_pack_repo
+from app.game_engine.modules.fun_at_school.types import (
+    PlayerAnswer,
+    QuestionType,
+    StoredPack,
+    StoredQuestion,
+    StoredSession,
+)
 from app.schemas.auth import SessionUser
 from app.schemas.email import EmailContentKind
 from app.schemas.fun_at_school import (
@@ -33,53 +40,6 @@ PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 
 ALLOWED_DIFFICULTIES = ["easy", "medium", "hard"]
-QuestionType = Literal["multiple_choice", "text"]
-
-
-@dataclass
-class StoredQuestion:
-    id: str
-    subject: str
-    question_type: QuestionType
-    prompt: str
-    options: list[tuple[str, str]]
-    correct_option_id: str | None
-    correct_answer_text: str
-    accepted_answers: list[str]
-    explanation: str
-
-
-@dataclass
-class StoredPack:
-    pack_id: str
-    topic: str
-    subject: str
-    difficulty: str
-    admin_prompt: str
-    created_by: str
-    published: bool
-    prompt_source: str
-    questions: list[StoredQuestion]
-
-
-@dataclass
-class PlayerAnswer:
-    question_id: str
-    raw_answer: str
-    is_correct: bool
-
-
-@dataclass
-class StoredSession:
-    session_id: str
-    pack_id: str
-    player_login_id: str
-    player_display_name: str
-    position: int = 0
-    score: int = 0
-    answers: list[PlayerAnswer] = field(default_factory=list)
-    completed: bool = False
-    result_emailed: bool = False
 
 
 class LLMOption(BaseModel):
@@ -108,6 +68,23 @@ class LLMPackPayload(BaseModel):
 
 _PACKS: dict[str, StoredPack] = {}
 _SESSIONS: dict[str, StoredSession] = {}
+
+
+def _uses_supabase() -> bool:
+    return get_settings().uses_supabase
+
+
+def _save_pack(pack: StoredPack) -> StoredPack:
+    if _uses_supabase():
+        return school_pack_repo.save_pack(pack)
+    _PACKS[pack.pack_id] = pack
+    return pack
+
+
+def _get_pack(pack_id: str) -> StoredPack | None:
+    if _uses_supabase():
+        return school_pack_repo.get_pack(pack_id)
+    return _PACKS.get(pack_id)
 
 
 def _read_markdown(path: Path) -> str:
@@ -380,9 +357,12 @@ def _to_pack_detail(pack: StoredPack) -> FunAtSchoolPackDetail:
 
 
 def list_packs(*, include_unpublished: bool = False) -> list[FunAtSchoolPackSummary]:
-    packs = list(_PACKS.values())
-    if not include_unpublished:
-        packs = [pack for pack in packs if pack.published]
+    if _uses_supabase():
+        packs = school_pack_repo.list_packs(include_unpublished=include_unpublished)
+    else:
+        packs = list(_PACKS.values())
+        if not include_unpublished:
+            packs = [pack for pack in packs if pack.published]
     return [_to_pack_summary(pack) for pack in sorted(packs, key=lambda item: item.topic.lower())]
 
 
@@ -446,12 +426,12 @@ def generate_pack_from_admin(
         prompt_source=prompt_source,
         questions=questions,
     )
-    _PACKS[pack_id] = pack
+    pack = _save_pack(pack)
     return _to_pack_detail(pack)
 
 
 def create_session(pack_id: str, player: SessionUser) -> FunAtSchoolSessionView:
-    pack = _PACKS.get(pack_id)
+    pack = _get_pack(pack_id)
     if pack is None or not pack.published:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fun@School pack not found.")
 
@@ -501,7 +481,7 @@ def submit_answer(session_id: str, answer: str) -> FunAtSchoolAnswerResponse:
     if session.completed:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This round is already complete.")
 
-    pack = _PACKS.get(session.pack_id)
+    pack = _get_pack(session.pack_id)
     if pack is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fun@School pack not found.")
 
@@ -611,7 +591,7 @@ def finish_round(session_id: str) -> FunAtSchoolRoundResult:
             detail="Finish the round after every question has been answered.",
         )
 
-    pack = _PACKS.get(session.pack_id)
+    pack = _get_pack(session.pack_id)
     if pack is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fun@School pack not found.")
 

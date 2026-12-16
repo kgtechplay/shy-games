@@ -36,6 +36,20 @@ export function updateAdminUserPassword(accessToken, loginId, password) {
   });
 }
 
+export function approveAdminUser(accessToken, loginId) {
+  return apiRequest(`/api/admin/users/${encodeURIComponent(loginId)}/approve`, {
+    method: "POST",
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function declineAdminUser(accessToken, loginId) {
+  return apiRequest(`/api/admin/users/${encodeURIComponent(loginId)}/decline`, {
+    method: "POST",
+    headers: authHeaders(accessToken),
+  });
+}
+
 export function generateFunAtSchoolPack(accessToken, payload) {
   return apiRequest("/api/admin/fun-at-school/generate", {
     method: "POST",
