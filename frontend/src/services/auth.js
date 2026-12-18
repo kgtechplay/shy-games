@@ -21,6 +21,20 @@ export function signup({ loginId, email, password }) {
   });
 }
 
+export function fetchSupportContact() {
+  return apiRequest("/api/auth/support");
+}
+
+export function deleteAccount({ loginId, password }) {
+  return apiRequest("/api/auth/delete-account", {
+    method: "POST",
+    body: JSON.stringify({
+      login_id: loginId,
+      password,
+    }),
+  });
+}
+
 export function requestPasswordReset(identifier) {
   return apiRequest("/api/auth/forgot-password", {
     method: "POST",

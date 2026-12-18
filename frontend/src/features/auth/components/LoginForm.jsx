@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { PrimaryButton } from "../../../components/common/PrimaryButton";
 import { useAuth } from "../../../app/AuthContext";
 import { login } from "../../../services/auth";
+import { PolicyLinks } from "../../legal/components/LegalPage";
 
 export function LoginForm() {
   const navigate = useNavigate();
@@ -73,6 +74,7 @@ export function LoginForm() {
         <Link className="auth-link" to="/forgot-password">
           Forgot password?
         </Link>
+        <PolicyLinks />
       </div>
     </form>
   );

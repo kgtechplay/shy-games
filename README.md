@@ -216,3 +216,21 @@ npm run dev
 - use frontend only if you just want to inspect static page layout
 - use backend and frontend together for the working login-to-hub flow
 - keep both running once game APIs, database access, or LLM features are wired in
+
+## Android app icons, splash screen, and Play Store graphics
+
+The artwork is generated from the logo/banner so it can be rebuilt at any time:
+
+```powershell
+cd frontend
+pip install pillow numpy        # one-time, only needed for artwork generation
+npm run assets:android          # builds assets/ then writes android/app/src/main/res/*
+```
+
+- `frontend/scripts/make_app_assets.py` crops the high-resolution logo out of `public/assets/Shy_Banner_New.png` (`Shy Logo.png` is only 173x175 px) and creates the icon, adaptive-icon layers and splash sources in `frontend/assets/`.
+- `@capacitor/assets` turns those into every Android density (launcher, round, adaptive, splash).
+- `frontend/store-assets/google-play/` holds the Play Store listing images (512x512 icon, 1024x500 feature graphic) and `screenshots/` (1080x1920 phone screenshots).
+- `frontend/store-assets/google-play/store-listing.md` has the app name, short and full descriptions, and release notes.
+- `frontend/store-assets/google-play/play-console-answers.md` has suggested answers for the Data safety, content rating, target audience, and account deletion forms.
+
+Public pages the Play Console needs (no sign-in required): `/privacy` (privacy policy), `/terms`, `/child-policy`, and `/delete-account` (account deletion). The contact address on these pages is the admin response email.

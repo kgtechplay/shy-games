@@ -13,6 +13,10 @@ import { PlacesPage } from "../features/games/modules/places/pages/PlacesPage";
 import { RiddlesPage } from "../features/games/modules/riddles/pages/RiddlesPage";
 import { MathsPage } from "../features/games/modules/maths/pages/MathsPage";
 import { StoryPage } from "../features/games/modules/read-a-story/pages/StoryPage";
+import { DeleteAccountPage } from "../features/legal/pages/DeleteAccountPage";
+import { ChildPolicyPage } from "../features/legal/pages/ChildPolicyPage";
+import { PrivacyPolicyPage } from "../features/legal/pages/PrivacyPolicyPage";
+import { TermsPage } from "../features/legal/pages/TermsPage";
 
 export const router = createBrowserRouter([
   {
@@ -30,6 +34,22 @@ export const router = createBrowserRouter([
         <SignupPage />
       </PublicOnlyRoute>
     ),
+  },
+  {
+    path: "/delete-account",
+    element: <DeleteAccountPage />,
+  },
+  {
+    path: "/child-policy",
+    element: <ChildPolicyPage />,
+  },
+  {
+    path: "/privacy",
+    element: <PrivacyPolicyPage />,
+  },
+  {
+    path: "/terms",
+    element: <TermsPage />,
   },
   {
     path: "/forgot-password",

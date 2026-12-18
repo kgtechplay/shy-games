@@ -385,6 +385,43 @@ def change_own_password(login_id: str, current_password: str, new_password: str)
     record["password"] = new_password
 
 
+def delete_account(login_id: str, password: str) -> None:
+    """Delete a player account after the password is confirmed.
+
+    Admin accounts stay in place so the public deletion page cannot remove
+    the operator of the app.
+    """
+    key = login_id.strip().lower()
+    invalid = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Username or password is incorrect.",
+    )
+    admin_blocked = HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Admin accounts cannot be deleted from this page.",
+    )
+
+    if _uses_supabase():
+        with session_scope() as session:
+            user = session.scalar(select(User).where(User.login_id == key))
+            if user is None or not verify_password(password, user.password_hash):
+                raise invalid
+            if user.role == "admin":
+                raise admin_blocked
+            session.delete(user)
+        return
+
+    record = _LOCAL_USERS.get(key)
+    if record is None or record["password"] != password:
+        raise invalid
+    if record.get("role") == "admin":
+        raise admin_blocked
+    del _LOCAL_USERS[key]
+    stale_tokens = [token for token, user in _LOCAL_SESSIONS.items() if user.login_id == key]
+    for token in stale_tokens:
+        del _LOCAL_SESSIONS[token]
+
+
 def get_admin_response_email() -> str | None:
     if _uses_supabase():
         with session_scope() as session:

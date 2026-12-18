@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.schemas.auth import (
     ChangePasswordRequest,
+    DeleteAccountRequest,
     ForgotPasswordRequest,
     LoginRequest,
     LoginResponse,
@@ -11,7 +12,14 @@ from app.schemas.auth import (
     SignupResponse,
 )
 from app.services.auth import onboarding
-from app.services.auth.service import authenticate_user, change_own_password, create_session, get_current_user
+from app.services.auth.service import (
+    authenticate_user,
+    change_own_password,
+    create_session,
+    delete_account,
+    get_admin_response_email,
+    get_current_user,
+)
 
 router = APIRouter()
 
@@ -36,6 +44,19 @@ def signup(payload: SignupRequest) -> SignupResponse:
 @router.post("/forgot-password", response_model=MessageResponse)
 def forgot_password(payload: ForgotPasswordRequest) -> MessageResponse:
     return onboarding.request_password_reset(payload.identifier)
+
+
+@router.get("/support")
+def support_contact() -> dict[str, str | None]:
+    return {"support_email": get_admin_response_email()}
+
+
+@router.post("/delete-account", response_model=MessageResponse)
+def remove_account(payload: DeleteAccountRequest) -> MessageResponse:
+    delete_account(payload.login_id, payload.password)
+    return MessageResponse(
+        message="This account has been deleted, including the username, email, password, and sign-in sessions."
+    )
 
 
 @router.post("/change-password", response_model=MessageResponse)

@@ -6,6 +6,7 @@ import { PrimaryButton } from "../../../components/common/PrimaryButton";
 import { useAuth } from "../../../app/AuthContext";
 import { GameCard } from "../../games/components/GameCard";
 import { fetchGames } from "../../../services/games";
+import { PolicyLinks } from "../../legal/components/LegalPage";
 
 export function HubPage() {
   const navigate = useNavigate();
@@ -65,6 +66,7 @@ export function HubPage() {
               ))}
             </div>
           ) : null}
+          <PolicyLinks />
         </ScreenFrame>
       </section>
     </main>

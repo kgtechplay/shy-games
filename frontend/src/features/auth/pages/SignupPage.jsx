@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { PrimaryButton } from "../../../components/common/PrimaryButton";
 import { signup } from "../../../services/auth";
 import { AuthShell } from "../components/AuthShell";
+import { PolicyLinks } from "../../legal/components/LegalPage";
 
 export function SignupPage() {
   const [form, setForm] = useState({ loginId: "", email: "", password: "", confirmPassword: "" });
@@ -120,6 +121,7 @@ export function SignupPage() {
             <Link className="auth-link" to="/">
               Sign in
             </Link>
+            <PolicyLinks />
           </div>
         </form>
       )}
