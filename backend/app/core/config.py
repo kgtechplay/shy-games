@@ -45,8 +45,10 @@ class Settings(BaseSettings):
     supabase_db_session_port: int = Field(default=5432, alias="SUPABASE_DB_SESSION_PORT")
 
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
-    openai_model: str = Field(default="gpt-4.1-mini", alias="OPENAI_MODEL")
-    llm_timeout_seconds: int = Field(default=30, alias="LLM_TIMEOUT_SECONDS")
+    openai_model: str = Field(default="gpt-6-luna", alias="OPENAI_MODEL")
+    # Used only for reasoning models such as gpt-6-luna. medium is the quality default.
+    openai_reasoning_effort: str = Field(default="medium", alias="OPENAI_REASONING_EFFORT")
+    llm_timeout_seconds: int = Field(default=90, alias="LLM_TIMEOUT_SECONDS")
 
     enable_email_features: bool = Field(default=False, alias="ENABLE_EMAIL_FEATURES")
     gmail_sender_email: str = Field(default="", alias="GMAIL_SENDER_EMAIL")

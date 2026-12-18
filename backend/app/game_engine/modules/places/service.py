@@ -17,7 +17,7 @@ from app.schemas.places import (
     PlacesSessionCreateRequest,
     PlaceQuestionView,
 )
-from app.services.llm.client import get_openai_client
+from app.services.llm.client import completion_parameters, get_openai_client
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
@@ -175,7 +175,7 @@ def _generate_place_question_batch(difficulty: int, excluded_fingerprints: set[s
                 {"role": "user", "content": f"Generate {BATCH_SIZE} different places questions now."},
             ],
             response_format=LLMPlacesBatchPayload,
-            temperature=0.85,
+            **completion_parameters(),
         )
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError, IndexError) as exc:
         raise HTTPException(

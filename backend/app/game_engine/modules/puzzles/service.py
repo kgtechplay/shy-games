@@ -16,7 +16,7 @@ from app.schemas.puzzles import (
     PuzzleSessionCreateRequest,
     PuzzleView,
 )
-from app.services.llm.client import get_openai_client
+from app.services.llm.client import completion_parameters, get_openai_client
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
@@ -145,7 +145,7 @@ def _generate_puzzle_batch(difficulty: int, excluded_fingerprints: set[str]) -> 
                 {"role": "user", "content": f"Generate {BATCH_SIZE} different puzzles now."},
             ],
             response_format=LLMPuzzleBatchPayload,
-            temperature=0.95,
+            **completion_parameters(),
         )
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError, IndexError) as exc:
         raise HTTPException(

@@ -34,7 +34,7 @@ from app.schemas.fun_at_school import (
 from app.services.auth import service as auth_service
 from app.services.email.client import EmailConfigurationError, EmailDeliveryError
 from app.services.email.service import send_message
-from app.services.llm.client import get_openai_client
+from app.services.llm.client import completion_parameters, get_openai_client
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
@@ -313,7 +313,7 @@ def _generate_with_openai(
             {"role": "user", "content": user_message},
         ],
         response_format=LLMPackPayload,
-        temperature=0.7,
+        **completion_parameters(),
     )
     message = completion.choices[0].message
     parsed = message.parsed

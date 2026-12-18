@@ -17,7 +17,7 @@ from app.schemas.riddles import (
     RiddleSessionCreateRequest,
     RiddleView,
 )
-from app.services.llm.client import get_openai_client
+from app.services.llm.client import completion_parameters, get_openai_client
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
@@ -160,7 +160,7 @@ def _generate_riddle_batch(difficulty: int, excluded_fingerprints: set[str]) -> 
                 {"role": "user", "content": f"Generate {BATCH_SIZE} different riddles now."},
             ],
             response_format=LLMRiddlesBatchPayload,
-            temperature=0.9,
+            **completion_parameters(),
         )
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError, IndexError) as exc:
         raise HTTPException(

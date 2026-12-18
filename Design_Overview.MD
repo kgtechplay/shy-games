@@ -221,6 +221,7 @@ Settings are loaded from environment variables / `backend/.env` via `app/core/co
 
 - `CORS_ORIGINS` — allowed frontend origins (comma-separated in deploy env)
 - `OPENAI_API_KEY` / `OPENAI_MODEL` — LLM access
+- `OPENAI_REASONING_EFFORT` — GPT-6 reasoning level (`medium` by default). These models reject a custom temperature, so game generation does not send one.
 - `LLM_TIMEOUT_SECONDS` — request timeout for model calls
 
 Never commit real secrets. Use `.env` locally and platform env vars in production (for example Render).

@@ -20,7 +20,7 @@ from app.schemas.quizzo import (
     QuizzoSessionView,
     QuizzoTopic,
 )
-from app.services.llm.client import get_openai_client
+from app.services.llm.client import completion_parameters, get_openai_client
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
@@ -301,7 +301,7 @@ def _generate_questions_with_openai(topic: str, difficulty: str, *, excluded_fin
             {"role": "user", "content": "Generate the Quizzo quiz now."},
         ],
         response_format=LLMQuizPayload,
-        temperature=0.8,
+        **completion_parameters(),
     )
 
     message = completion.choices[0].message
@@ -344,7 +344,7 @@ def _generate_topics_with_openai() -> list[QuizzoTopic]:
             {"role": "user", "content": "Generate a fresh set of quirky, child-safe Quizzo topics now."},
         ],
         response_format=LLMTopicSuggestionsPayload,
-        temperature=1.0,
+        **completion_parameters(),
     )
 
     message = completion.choices[0].message

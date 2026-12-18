@@ -20,7 +20,7 @@ from app.schemas.story import (
     StorySessionView,
     StoryStartQuizResponse,
 )
-from app.services.llm.client import get_openai_client
+from app.services.llm.client import completion_parameters, get_openai_client
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
@@ -212,7 +212,7 @@ def _generate_story_with_openai(payload: StoryCreateRequest) -> LLMStoryPayload:
                 {"role": "user", "content": "Generate the story and the 5 quiz questions now."},
             ],
             response_format=LLMStoryPayload,
-            temperature=0.9,
+            **completion_parameters(),
         )
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError, IndexError) as exc:
         raise HTTPException(
