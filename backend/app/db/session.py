@@ -25,6 +25,9 @@ def get_engine() -> Engine:
             pool_pre_ping=True,
             pool_size=5,
             max_overflow=5,
+            # Supabase port 6543 is a transaction pooler. Named prepared statements
+            # from psycopg collide across pooled connections, so leave them off.
+            connect_args={"prepare_threshold": None},
         )
     return _ENGINE
 
