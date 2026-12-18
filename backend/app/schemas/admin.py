@@ -67,6 +67,10 @@ class AdminGeneratePackRequest(BaseModel):
         default="",
         description="Optional passage the questions must be based on (for example text from a history book).",
     )
+    generate_learning_content: bool = Field(
+        default=True,
+        description="When true, also ask the LLM for a topic write-up that players can open with Learn.",
+    )
 
 
 class AdminPackStatusRequest(BaseModel):

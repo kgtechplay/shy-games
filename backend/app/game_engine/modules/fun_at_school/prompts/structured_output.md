@@ -11,3 +11,5 @@ Each question must include:
 - explanation
 
 Match the requested counts of multiple-choice and text questions as closely as possible.
+
+When learning content is requested, also return learning_content with title, introduction, sections, and key_points.

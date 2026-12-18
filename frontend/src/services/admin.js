@@ -50,13 +50,14 @@ export function declineAdminUser(accessToken, loginId) {
   });
 }
 
-// `payload` holds the text fields; `sourceFile` is an optional File to send along with them.
-export function generateFunAtSchoolPack(accessToken, payload, sourceFile) {
+// `payload` holds the text fields; `sourceFile` and `learningImages` are optional files.
+export function generateFunAtSchoolPack(accessToken, payload, sourceFile, learningImages = []) {
   const form = new FormData();
   Object.entries(payload).forEach(([key, value]) => form.append(key, String(value ?? "")));
   if (sourceFile) {
     form.append("source_file", sourceFile);
   }
+  learningImages.forEach((file) => form.append("learning_images", file));
 
   return apiRequest("/api/admin/fun-at-school/generate", {
     method: "POST",

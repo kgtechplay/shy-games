@@ -5,6 +5,7 @@ import { PrimaryButton } from "../../../../../components/common/PrimaryButton";
 import {
   createFunAtSchoolSession,
   fetchFunAtSchoolConfig,
+  fetchFunAtSchoolLearning,
   finishFunAtSchoolRound,
   submitFunAtSchoolAnswer,
 } from "../../../../../services/funAtSchool";
@@ -16,6 +17,7 @@ export function FunAtSchoolPage() {
   const [round, setRound] = useState(null);
   const [answer, setAnswer] = useState("");
   const [result, setResult] = useState(null);
+  const [learning, setLearning] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
   const [isBusy, setIsBusy] = useState(false);
@@ -35,6 +37,26 @@ export function FunAtSchoolPage() {
 
     loadConfig();
   }, [session.accessToken]);
+
+  const selectedPack = config?.packs?.find((pack) => pack.pack_id === selectedPackId);
+
+  async function handleLearn() {
+    if (!selectedPackId) {
+      setError("Ask an admin to generate a Fun@School pack first.");
+      return;
+    }
+
+    setIsBusy(true);
+    setError("");
+    try {
+      const payload = await fetchFunAtSchoolLearning(session.accessToken, selectedPackId);
+      setLearning(payload);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
 
   async function handleStartRound() {
     if (!selectedPackId) {
@@ -108,7 +130,51 @@ export function FunAtSchoolPage() {
       {status === "loading" ? <div className="status-card">Loading Fun@School...</div> : null}
       {error ? <div className="status-card status-card--error">{error}</div> : null}
 
-      {status === "ready" && !round ? (
+      {status === "ready" && learning ? (
+        <section className="info-card learning-article">
+          <p className="admin-note">
+            {learning.subject} · {learning.topic}
+          </p>
+          <h3>{learning.title}</h3>
+          <p>{learning.introduction}</p>
+          {learning.images?.length ? (
+            <div className="learning-images">
+              {learning.images.map((image) => (
+                <figure key={image.id}>
+                  <img src={image.data_url} alt={image.caption || image.filename || "Learning image"} />
+                  {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+                </figure>
+              ))}
+            </div>
+          ) : null}
+          {learning.sections.map((section) => (
+            <article key={section.heading}>
+              <h4>{section.heading}</h4>
+              <p>{section.body}</p>
+            </article>
+          ))}
+          {learning.key_points?.length ? (
+            <>
+              <h4>Key points</h4>
+              <ul className="feature-list">
+                {learning.key_points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          <div className="learning-actions">
+            <PrimaryButton type="button" variant="ghost" onClick={() => setLearning(null)}>
+              Back to packs
+            </PrimaryButton>
+            <PrimaryButton type="button" onClick={handleStartRound} disabled={isBusy}>
+              Start Round
+            </PrimaryButton>
+          </div>
+        </section>
+      ) : null}
+
+      {status === "ready" && !round && !learning ? (
         <section className="info-card">
           <h3>Choose a pack</h3>
           {config?.packs?.length ? (
@@ -127,9 +193,16 @@ export function FunAtSchoolPage() {
                   ))}
                 </select>
               </label>
-              <PrimaryButton type="button" onClick={handleStartRound} disabled={isBusy}>
-                Start Round
-              </PrimaryButton>
+              <div className="learning-actions">
+                {selectedPack?.has_learning_content ? (
+                  <PrimaryButton type="button" variant="ghost" onClick={handleLearn} disabled={isBusy}>
+                    Learn
+                  </PrimaryButton>
+                ) : null}
+                <PrimaryButton type="button" onClick={handleStartRound} disabled={isBusy}>
+                  Start Round
+                </PrimaryButton>
+              </div>
             </>
           ) : (
             <p>No active Fun@School packs yet. An admin needs to create one first.</p>

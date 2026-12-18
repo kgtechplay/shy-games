@@ -44,6 +44,8 @@ def _pack_from_row(row: SchoolPack) -> StoredPack:
         questions=questions,
         source_text=row.source_text or "",
         source_label=row.source_label or "",
+        learning_content=dict(row.learning_content or {}),
+        learning_images=list(row.learning_images or []),
     )
 
 
@@ -66,6 +68,8 @@ def save_pack(pack: StoredPack) -> StoredPack:
                 prompt_source=pack.prompt_source,
                 source_text=pack.source_text,
                 source_label=pack.source_label,
+                learning_content=pack.learning_content or {},
+                learning_images=pack.learning_images or [],
             )
         )
 

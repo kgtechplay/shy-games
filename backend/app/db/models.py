@@ -67,6 +67,8 @@ class SchoolPack(Base):
     prompt_source: Mapped[str] = mapped_column(Text, nullable=False, default="")
     source_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     source_label: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    learning_content: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    learning_images: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

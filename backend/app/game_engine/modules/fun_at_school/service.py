@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import re
 import secrets
 from pathlib import Path
@@ -23,6 +24,9 @@ from app.schemas.email import EmailContentKind
 from app.schemas.fun_at_school import (
     FunAtSchoolAnswerResponse,
     FunAtSchoolConfigResponse,
+    FunAtSchoolLearnResponse,
+    FunAtSchoolLearningImage,
+    FunAtSchoolLearningSection,
     FunAtSchoolOption,
     FunAtSchoolPackDetail,
     FunAtSchoolPackSummary,
@@ -58,12 +62,32 @@ class LLMQuestion(BaseModel):
     explanation: str = Field(min_length=1, max_length=500)
 
 
+class LLMLearningSection(BaseModel):
+    heading: str = Field(min_length=1, max_length=120)
+    body: str = Field(min_length=1, max_length=1200)
+
+
+class LLMLearningContent(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    introduction: str = Field(min_length=1, max_length=800)
+    sections: list[LLMLearningSection] = Field(min_length=2, max_length=6)
+    key_points: list[str] = Field(min_length=3, max_length=8)
+
+
 class LLMPackPayload(BaseModel):
     topic: str = Field(min_length=1, max_length=120)
     subject: str = Field(min_length=1, max_length=80)
     questions: list[LLMQuestion] = Field(default_factory=list)
     refusal: str | None = None
     safe_alternatives: list[str] = Field(default_factory=list)
+
+
+class LLMPackWithLearningPayload(LLMPackPayload):
+    learning_content: LLMLearningContent
+
+
+MAX_LEARNING_IMAGES = 4
+MAX_LEARNING_IMAGE_BYTES = 1_500_000
 
 
 _PACKS: dict[str, StoredPack] = {}
@@ -252,12 +276,13 @@ def _build_generation_prompt(
     multiple_choice_count: int,
     text_count: int,
     admin_prompt: str,
+    generate_learning_content: bool = False,
 ) -> str:
     prompt_template = _read_markdown(PROMPTS_DIR / "generate_pack.md")
     structured_output = _read_markdown(PROMPTS_DIR / "structured_output.md")
     guardrails = _read_markdown(SKILLS_DIR / "child_safety_guardrails.md")
     instructions = admin_prompt.strip() or "No extra admin instructions. Follow the default school-friendly style."
-    return (
+    prompt = (
         prompt_template.replace("{{topic}}", topic)
         .replace("{{subject}}", subject)
         .replace("{{difficulty}}", difficulty)
@@ -270,6 +295,9 @@ def _build_generation_prompt(
         + "\n\n"
         + guardrails
     )
+    if generate_learning_content:
+        prompt += "\n\n" + _read_markdown(PROMPTS_DIR / "generate_learning.md")
+    return prompt
 
 
 def _generate_with_openai(
@@ -282,7 +310,8 @@ def _generate_with_openai(
     text_count: int,
     admin_prompt: str,
     source_material: str = "",
-) -> list[StoredQuestion]:
+    generate_learning_content: bool = False,
+) -> tuple[list[StoredQuestion], dict]:
     settings = get_settings()
     if not settings.openai_api_key:
         raise ValueError("OpenAI API key is missing.")
@@ -296,34 +325,45 @@ def _generate_with_openai(
         multiple_choice_count=multiple_choice_count,
         text_count=text_count,
         admin_prompt=admin_prompt,
+        generate_learning_content=generate_learning_content,
     )
     user_message = (
         f"Generate {question_count} Fun@School questions now "
         f"({multiple_choice_count} multiple choice, {text_count} text)."
     )
+    if generate_learning_content:
+        user_message += " Also write the learning content that explains this topic."
     if source_material:
         user_message += (
             "\n\nBase every question on the following source material.\n"
             f"<source_material>\n{source_material}\n</source_material>"
         )
+    response_format = LLMPackWithLearningPayload if generate_learning_content else LLMPackPayload
     completion = client.beta.chat.completions.parse(
         model=settings.openai_model,
         messages=[
             {"role": "system", "content": prompt},
             {"role": "user", "content": user_message},
         ],
-        response_format=LLMPackPayload,
+        response_format=response_format,
         **completion_parameters(),
     )
     message = completion.choices[0].message
     parsed = message.parsed
     if parsed is None:
         raise ValueError("The model did not return a structured Fun@School payload.")
-    return _validate_llm_questions(
+    questions = _validate_llm_questions(
         parsed,
         multiple_choice_count=multiple_choice_count,
         text_count=text_count,
     )
+    learning_content: dict = {}
+    if generate_learning_content:
+        learning = getattr(parsed, "learning_content", None)
+        if learning is None:
+            raise ValueError("The model did not return learning content.")
+        learning_content = learning.model_dump()
+    return questions, learning_content
 
 
 def _to_public_question(question: StoredQuestion) -> FunAtSchoolQuestionPublic:
@@ -349,6 +389,7 @@ def _to_pack_summary(pack: StoredPack) -> FunAtSchoolPackSummary:
         created_by=pack.created_by,
         prompt_source=pack.prompt_source,
         source_label=pack.source_label,
+        has_learning_content=bool(pack.learning_content),
     )
 
 
@@ -358,6 +399,7 @@ def _to_pack_detail(pack: StoredPack) -> FunAtSchoolPackDetail:
         **summary.model_dump(),
         admin_prompt=pack.admin_prompt,
         questions_preview=[_to_public_question(question) for question in pack.questions],
+        learning_title=str((pack.learning_content or {}).get("title") or ""),
     )
 
 
@@ -393,6 +435,8 @@ def generate_pack_from_admin(
     admin_prompt: str,
     source_material: str = "",
     source_label: str = "",
+    generate_learning_content: bool = True,
+    learning_images: list[dict] | None = None,
 ) -> FunAtSchoolPackDetail:
     cleaned_difficulty = difficulty.lower().strip()
     if cleaned_difficulty not in ALLOWED_DIFFICULTIES:
@@ -406,8 +450,9 @@ def generate_pack_from_admin(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="question_count must be at least 1.")
 
     prompt_source = "openai"
+    learning_content: dict = {}
     try:
-        questions = _generate_with_openai(
+        questions, learning_content = _generate_with_openai(
             topic=topic.strip(),
             subject=subject.strip(),
             difficulty=cleaned_difficulty,
@@ -416,17 +461,18 @@ def generate_pack_from_admin(
             text_count=text_count,
             admin_prompt=admin_prompt,
             source_material=source_material,
+            generate_learning_content=generate_learning_content,
         )
     except HTTPException:
         raise
     except (APIConnectionError, APITimeoutError, APIError, ValidationError, ValueError) as exc:
-        if source_material:
-            # The generic fallback bank knows nothing about the admin's material, so never use it here.
+        # The fallback bank has no topic write-up and knows nothing about source material.
+        if source_material or generate_learning_content:
             reason = str(exc) if isinstance(exc, ValueError) else exc.__class__.__name__
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail=(
-                    "The AI could not create questions from that material right now ("
+                    "The AI could not create this pack right now ("
                     f"{reason}). Nothing was saved - please try again, or shorten or adjust the material."
                 ),
             ) from exc
@@ -446,9 +492,94 @@ def generate_pack_from_admin(
         questions=questions,
         source_text=source_material,
         source_label=source_label,
+        learning_content=learning_content,
+        learning_images=learning_images or [],
     )
     pack = _save_pack(pack)
     return _to_pack_detail(pack)
+
+
+def _image_content_type(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if len(data) >= 12 and data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def read_learning_images(uploads: list[tuple[str, bytes]]) -> list[dict]:
+    """Validate admin image uploads and store them as data URLs on the pack."""
+    if len(uploads) > MAX_LEARNING_IMAGES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Attach at most {MAX_LEARNING_IMAGES} learning images.",
+        )
+
+    images: list[dict] = []
+    for index, (filename, data) in enumerate(uploads, start=1):
+        if not data:
+            continue
+        if len(data) > MAX_LEARNING_IMAGE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"{filename or 'Image'} is larger than 1.5 MB.",
+            )
+        content_type = _image_content_type(data)
+        if content_type is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Learning images must be PNG, JPEG, or WebP.",
+            )
+        safe_name = (filename or f"image-{index}").rsplit("/", 1)[-1].rsplit("\\", 1)[-1][:120]
+        encoded = base64.b64encode(data).decode("ascii")
+        images.append(
+            {
+                "id": f"img{index}",
+                "filename": safe_name,
+                "content_type": content_type,
+                "caption": safe_name,
+                "data_url": f"data:{content_type};base64,{encoded}",
+            }
+        )
+    return images
+
+
+def get_learning_content(pack_id: str) -> FunAtSchoolLearnResponse:
+    pack = _get_pack(pack_id)
+    if pack is None or not pack.published:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fun@School pack not found.")
+    content = pack.learning_content or {}
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="This pack does not have learning content.",
+        )
+    return FunAtSchoolLearnResponse(
+        pack_id=pack.pack_id,
+        topic=pack.topic,
+        subject=pack.subject,
+        title=str(content.get("title") or pack.topic),
+        introduction=str(content.get("introduction") or ""),
+        sections=[
+            FunAtSchoolLearningSection(heading=str(item.get("heading") or ""), body=str(item.get("body") or ""))
+            for item in content.get("sections") or []
+            if isinstance(item, dict)
+        ],
+        key_points=[str(item) for item in content.get("key_points") or [] if str(item).strip()],
+        images=[
+            FunAtSchoolLearningImage(
+                id=str(item.get("id") or f"img{index}"),
+                filename=str(item.get("filename") or ""),
+                content_type=str(item.get("content_type") or "image/png"),
+                data_url=str(item.get("data_url") or ""),
+                caption=str(item.get("caption") or item.get("filename") or ""),
+            )
+            for index, item in enumerate(pack.learning_images or [], start=1)
+            if isinstance(item, dict) and item.get("data_url")
+        ],
+    )
 
 
 def set_pack_status(pack_id: str, new_status: str) -> FunAtSchoolPackSummary:

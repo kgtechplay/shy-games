@@ -6,6 +6,7 @@ from app.schemas.fun_at_school import (
     FunAtSchoolAnswerRequest,
     FunAtSchoolAnswerResponse,
     FunAtSchoolConfigResponse,
+    FunAtSchoolLearnResponse,
     FunAtSchoolRoundResult,
     FunAtSchoolSessionCreateRequest,
     FunAtSchoolSessionView,
@@ -18,6 +19,14 @@ router = APIRouter()
 @router.get("/config", response_model=FunAtSchoolConfigResponse)
 def get_config(current_user: SessionUser = Depends(get_current_user)) -> FunAtSchoolConfigResponse:
     return fun_school_service.get_fun_at_school_config()
+
+
+@router.get("/packs/{pack_id}/learn", response_model=FunAtSchoolLearnResponse)
+def get_learning_content(
+    pack_id: str,
+    current_user: SessionUser = Depends(get_current_user),
+) -> FunAtSchoolLearnResponse:
+    return fun_school_service.get_learning_content(pack_id)
 
 
 @router.post("/sessions", response_model=FunAtSchoolSessionView)

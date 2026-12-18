@@ -12,6 +12,12 @@ export function fetchFunAtSchoolConfig(accessToken) {
   });
 }
 
+export function fetchFunAtSchoolLearning(accessToken, packId) {
+  return apiRequest(`/api/games/fun-at-school/packs/${encodeURIComponent(packId)}/learn`, {
+    headers: authHeaders(accessToken),
+  });
+}
+
 export function createFunAtSchoolSession(accessToken, packId) {
   return apiRequest("/api/games/fun-at-school/sessions", {
     method: "POST",

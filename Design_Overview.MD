@@ -57,7 +57,7 @@ New games can be added without redesigning the whole app. Each game owns its UI 
   - `supabase` (deployed servers): Postgres on Supabase for users, sessions, settings, and Fun@School packs
   - `auto`: `local` when `APP_ENV` is development/test, otherwise `supabase`
 - Game content for LLM games: generated at request time using Markdown prompts in each game module.
-- Apply `database/migrations/001_initial_schema.sql`, `002_signup_and_approval.sql` and `003_fun_at_school_sources.sql` in Supabase (session/direct port) before enabling `STORAGE_BACKEND=supabase`.
+- Apply `database/migrations/001_initial_schema.sql`, `002_signup_and_approval.sql`, `003_fun_at_school_sources.sql` and `004_fun_at_school_learning.sql` in Supabase (session/direct port) before enabling `STORAGE_BACKEND=supabase`.
 
 ---
 
@@ -211,7 +211,7 @@ Exact path shapes vary by game; open the matching file under `backend/app/api/ro
 
 - Bootstrap admin login comes from `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD`.
 - Admins use `/admin` to create players, reset passwords, set **admin response email**, and send topic prompts to the LLM.
-- Generated packs power **Fun@School** (`/games/fun-at-school`): multiple-choice or text answers, end-of-round review, and result email via the Gmail module.
+- Generated packs power **Fun@School** (`/games/fun-at-school`): multiple-choice or text answers, end-of-round review, and result email via the Gmail module. When learning content is generated, players can open the topic write-up and any attached images with **Learn**.
 
 Outbound email uses Gmail SMTP (`backend/app/services/email/`). Keep `ENABLE_EMAIL_FEATURES=false` until `GMAIL_SENDER_EMAIL` and `GMAIL_APP_PASSWORD` are set. See `backend/app/services/email/README.md`.
 

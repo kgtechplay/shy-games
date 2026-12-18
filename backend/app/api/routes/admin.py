@@ -14,6 +14,7 @@ from app.schemas.admin import (
     AdminUserView,
 )
 from app.schemas.auth import MessageResponse, SessionUser
+from app.game_engine.modules.fun_at_school.service import MAX_LEARNING_IMAGE_BYTES
 from app.schemas.fun_at_school import FunAtSchoolPackDetail, FunAtSchoolPackSummary
 from app.services import documents
 from app.services.admin import service as admin_service
@@ -88,7 +89,9 @@ def generate_fun_at_school_pack(
     text_count: Annotated[int, Form(ge=0, le=12)] = 2,
     admin_prompt: Annotated[str, Form(max_length=2000)] = "",
     source_text: Annotated[str, Form()] = "",
+    generate_learning_content: Annotated[bool, Form()] = True,
     source_file: UploadFile | None = File(default=None),
+    learning_images: list[UploadFile] | None = File(default=None),
     current_user: SessionUser = Depends(require_admin),
 ) -> FunAtSchoolPackDetail:
     """Create a pack. Multipart form so an optional source file can be attached.
@@ -105,6 +108,7 @@ def generate_fun_at_school_pack(
         text_count=text_count,
         admin_prompt=admin_prompt,
         source_text=source_text,
+        generate_learning_content=generate_learning_content,
     )
 
     file_name: str | None = None
@@ -114,11 +118,17 @@ def generate_fun_at_school_pack(
         # Read one byte past the limit so oversized uploads are detected without loading them all.
         file_bytes = source_file.file.read(documents.MAX_UPLOAD_BYTES + 1)
 
+    image_uploads: list[tuple[str, bytes]] = []
+    for image in learning_images or []:
+        if image.filename:
+            image_uploads.append((image.filename, image.file.read(MAX_LEARNING_IMAGE_BYTES + 1)))
+
     return admin_service.generate_fun_at_school_pack(
         current_user,
         payload,
         file_name=file_name,
         file_bytes=file_bytes,
+        learning_image_uploads=image_uploads,
     )
 
 

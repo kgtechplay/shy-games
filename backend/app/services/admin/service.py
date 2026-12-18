@@ -84,12 +84,18 @@ def generate_fun_at_school_pack(
     *,
     file_name: str | None = None,
     file_bytes: bytes | None = None,
+    learning_image_uploads: list[tuple[str, bytes]] | None = None,
 ) -> FunAtSchoolPackDetail:
     file_text = documents.extract_text_from_upload(file_name or "", file_bytes) if file_bytes is not None else None
     source_material, source_label = documents.build_source_material(
         pasted_text=payload.source_text,
         file_name=file_name,
         file_text=file_text,
+    )
+    learning_images = (
+        fun_school_service.read_learning_images(learning_image_uploads or [])
+        if payload.generate_learning_content
+        else []
     )
     return fun_school_service.generate_pack_from_admin(
         created_by=admin.login_id,
@@ -102,6 +108,8 @@ def generate_fun_at_school_pack(
         admin_prompt=payload.admin_prompt,
         source_material=source_material,
         source_label=source_label,
+        generate_learning_content=payload.generate_learning_content,
+        learning_images=learning_images,
     )
 
 

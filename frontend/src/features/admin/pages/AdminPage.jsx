@@ -32,9 +32,11 @@ const EMPTY_PACK = {
   text_count: 2,
   admin_prompt: "",
   source_text: "",
+  generate_learning_content: true,
 };
 
 const SOURCE_FILE_TYPES = ".txt,.md,.markdown,.csv,.pdf,.docx";
+const LEARNING_IMAGE_TYPES = "image/png,image/jpeg,image/webp";
 
 export function AdminPage() {
   const navigate = useNavigate();
@@ -50,6 +52,8 @@ export function AdminPage() {
   const [generatedPack, setGeneratedPack] = useState(null);
   const [sourceFile, setSourceFile] = useState(null);
   const sourceFileInput = useRef(null);
+  const [learningImages, setLearningImages] = useState([]);
+  const learningImageInput = useRef(null);
   const [isBusy, setIsBusy] = useState(false);
 
   async function loadDashboard() {
@@ -174,13 +178,22 @@ export function AdminPage() {
         multiple_choice_count: Number(packForm.multiple_choice_count),
         text_count: Number(packForm.text_count),
       };
-      const pack = await generateFunAtSchoolPack(session.accessToken, payload, sourceFile);
+      const pack = await generateFunAtSchoolPack(
+        session.accessToken,
+        payload,
+        sourceFile,
+        packForm.generate_learning_content ? learningImages : [],
+      );
       setGeneratedPack(pack);
       setMessage(`Fun@School pack "${pack.topic}" is ready and Active.`);
       setPackForm((current) => ({ ...current, source_text: "" }));
       setSourceFile(null);
+      setLearningImages([]);
       if (sourceFileInput.current) {
         sourceFileInput.current.value = "";
+      }
+      if (learningImageInput.current) {
+        learningImageInput.current.value = "";
       }
       await loadDashboard();
     } catch (requestError) {
@@ -508,6 +521,41 @@ export function AdminPage() {
                       are not supported. If you also paste text, both are sent to the LLM.
                     </span>
                   </label>
+                  <label className="legal-check admin-span">
+                    <input
+                      type="checkbox"
+                      checked={packForm.generate_learning_content}
+                      onChange={(event) =>
+                        setPackForm((current) => ({
+                          ...current,
+                          generate_learning_content: event.target.checked,
+                        }))
+                      }
+                    />
+                    <span>
+                      Generate Learning Content
+                      <span className="admin-note">
+                        On by default. The LLM also writes a topic explanation that players can open with Learn.
+                      </span>
+                    </span>
+                  </label>
+                  {packForm.generate_learning_content ? (
+                    <label className="field admin-span">
+                      <span className="field__label">Learning images (optional)</span>
+                      <input
+                        ref={learningImageInput}
+                        className="field__input"
+                        type="file"
+                        accept={LEARNING_IMAGE_TYPES}
+                        multiple
+                        onChange={(event) => setLearningImages(Array.from(event.target.files ?? []).slice(0, 4))}
+                      />
+                      <span className="admin-note">
+                        Up to 4 PNG, JPEG, or WebP images, 1.5 MB each. They appear with the write-up when a player
+                        taps Learn.
+                      </span>
+                    </label>
+                  ) : null}
                   <label className="field admin-span">
                     <span className="field__label">Admin prompt for the LLM</span>
                     <textarea
@@ -530,6 +578,7 @@ export function AdminPage() {
                     <h4>
                       {generatedPack.topic} · {generatedPack.question_count} questions · source{" "}
                       {generatedPack.prompt_source}
+                      {generatedPack.learning_title ? ` · Learn: ${generatedPack.learning_title}` : ""}
                     </h4>
                     <ul className="feature-list">
                       {generatedPack.questions_preview.map((question) => (
@@ -558,6 +607,7 @@ export function AdminPage() {
                             <div className="admin-note">
                               {pack.subject} · {pack.question_count} Q · {pack.difficulty}
                               {pack.source_label ? ` · based on ${pack.source_label}` : ""}
+                              {pack.has_learning_content ? " · learning content" : ""}
                             </div>
                           </div>
                           <div className="admin-inline">

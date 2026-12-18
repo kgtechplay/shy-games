@@ -32,6 +32,8 @@ class StoredPack:
     questions: list[StoredQuestion]
     source_text: str = ""  # pasted text and/or extracted file text that was sent to the LLM
     source_label: str = ""  # e.g. "Pasted text + chapter4.pdf"
+    learning_content: dict = field(default_factory=dict)
+    learning_images: list[dict] = field(default_factory=list)
 
 
 @dataclass

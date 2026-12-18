@@ -44,11 +44,37 @@ class FunAtSchoolPackSummary(BaseModel):
     created_by: str
     prompt_source: str
     source_label: str = ""
+    has_learning_content: bool = False
+
+
+class FunAtSchoolLearningSection(BaseModel):
+    heading: str
+    body: str
+
+
+class FunAtSchoolLearningImage(BaseModel):
+    id: str
+    filename: str
+    content_type: str
+    data_url: str
+    caption: str = ""
+
+
+class FunAtSchoolLearnResponse(BaseModel):
+    pack_id: str
+    topic: str
+    subject: str
+    title: str
+    introduction: str
+    sections: list[FunAtSchoolLearningSection] = Field(default_factory=list)
+    key_points: list[str] = Field(default_factory=list)
+    images: list[FunAtSchoolLearningImage] = Field(default_factory=list)
 
 
 class FunAtSchoolPackDetail(FunAtSchoolPackSummary):
     admin_prompt: str
     questions_preview: list[FunAtSchoolQuestionPublic]
+    learning_title: str = ""
 
 
 class FunAtSchoolConfigResponse(BaseModel):
